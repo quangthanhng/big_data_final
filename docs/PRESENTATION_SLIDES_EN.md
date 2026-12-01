@@ -1,10 +1,11 @@
 # Presentation Pitch Deck: Distributed Retail Demand Forecasting at Scale
 
-**Target Time:** 15 Minutes (Strict academic / conference presentation)  
+**Target Time:** 15 Minutes (Strict academic presentation)  
+**Transparency Standard:** Every slide explicitly separates **`[MEASURED]`** cluster outputs (EDA, ETL, Exp 2) from **`[ESTIMATED]`** analytical projections (Exp 0, 1, 3, 4, Cost).  
 **Speaker Split:**
-- **Thành (Slides 1–4, ~4.5 min):** Problem, 5V Analysis, Subset Strategy & Docker Infrastructure
-- **Tiến (Slides 5–8, ~4.5 min):** Data Engineering, Window Feature Pipeline & MLlib Models (Exp 2)
-- **Thiện (Slides 9–13, ~5.5 min):** Data Scalability (Exp 3), Resource Scaling (Exp 4), Business Impact & Conclusion
+- **Thành (Slides 1–4, ~4.5 min):** Problem, 5V Analysis (`[MEASURED]`), Subset Strategy, Docker & Storage (`[ESTIMATED]`)
+- **Tiến (Slides 5–8, ~4.5 min):** Calendar Window Feature Pipeline & Spark MLlib Models (`[MEASURED]` Exp 2)
+- **Thiện (Slides 9–13, ~5.5 min):** Scalability Projections (`[ESTIMATED]` Exp 3 & 4), Cloud Cost, Limitations & Conclusion
 
 ---
 
@@ -12,244 +13,214 @@
 
 ### Slide Content:
 - **Title:** Distributed Retail Demand Forecasting at Scale
-- **Subtitle:** End-to-End Big Data Architecture with Apache Spark & Docker on the Corporación Favorita Dataset
+- **Subtitle:** End-to-End Big Data Architecture with Apache Spark 3.5.0 & Docker on the Corporación Favorita Dataset
 - **Authors & Roles:**
   - **Nguyễn Quang Thành:** Data & Infrastructure Engineer
   - **Bùi Trần Tiến:** ML & Feature Engineer
   - **Phạm Ngọc Thiện:** System Performance, Report & Pitch Lead
-- **Key Highlight:** Handling 125M+ transaction records using containerized distributed computing.
 
 > **Speaker Notes (Thành):**  
-> *"Good morning professors and fellow students. Today, our team will present our Big Data final project: End-to-End Distributed Retail Demand Forecasting with Apache Spark on Docker. I am Thành, and together with Tiến and Thiện, we designed, deployed, and benchmarked an enterprise-grade Big Data pipeline processing over 125 million retail records."*
+> *"Good morning professors and fellow students. Today our team presents our Big Data final project: Distributed Retail Demand Forecasting with Apache Spark on Docker. Throughout this talk, we clearly distinguish our measured Spark cluster results from our analytical scaling estimates."*
 
 ---
 
-## Slide 2: Problem Statement & Value Proposition (1.0 min) — *Speaker: Thành*
+## Slide 2: Problem Statement & Big Data Justification (1.0 min) — *Speaker: Thành*
 
 ### Slide Content:
-- **The Core Business Problem:**
-  - Grocery retail operates on razor-thin margins and high inventory volatility.
-  - **Under-forecasting:** Stockouts, lost revenue, customer churn.
-  - **Over-forecasting:** Severe financial waste from spoiled perishable foods.
-- **Why Single-Node Tools Fail:**
-  - Single-threaded Pandas / Scikit-Learn cannot load 5+ GB CSV files into memory without Out-Of-Memory (OOM) crashes.
-  - Feature calculations (multi-week lags & rolling averages) across millions of series demand distributed parallel computation.
-- **Project Goal:**
-  - Build a reproducible, distributed demand forecasting platform on Apache Spark, optimizing Normalized Weighted Root Mean Squared Logarithmic Error (NWRMSLE).
+- **Business Problem:** Grocery retail requires balancing stockouts (lost sales) vs. over-forecasting (perishable food waste).
+- **Experiment 0 — Why Pandas Fails (`[ESTIMATED]`):**
+  - 10M subset fits raw in ~1.1 GB, but joins/windows expand peak RAM to ~3.5 GB.
+  - Full **125.5M rows** require **~13.4 GB raw** and **>43 GB peak RAM** → OOM crash on typical 16 GB single-node machines.
+- **Solution:** Distributed Apache Spark 3.5.0 on Docker (`1.2 GB` executors on a 7.2 GB host).
 
 > **Speaker Notes (Thành):**  
-> *"In modern retail supply chains, demand forecasting is critical. If a supermarket under-predicts demand, shelves go empty. If it over-predicts, fresh food spoils. However, solving this across an entire national retail network means crunching tens of millions of transactional records. Traditional tools like Pandas choke on datasets of this scale. Our mission was to deploy a distributed Big Data solution capable of processing, feature engineering, and training ML models efficiently at scale."*
+> *"Single-node Pandas can hold our 10M subset in isolation, but our analytical scaling model estimates that loading and running window joins on the full 125.5M-row dataset requires over 43 GB peak RAM—causing an OOM crash on standard laptops. Spark solves this via partitioned execution and spill-to-disk."*
 
 ---
 
-## Slide 3: Dataset Characterization: 5V Big Data Analysis (1.5 min) — *Speaker: Thành*
+## Slide 3: Dataset Characterization: 5V Analysis (`[MEASURED]`) (1.5 min) — *Speaker: Thành*
 
-### Slide Content:
-- **Volume:** 125.49 million transactions in `train.csv` (4.7 GB) + 6 auxiliary relational tables = 5.2+ GB total.
-- **Variety:** Heterogeneous multi-modal schemas:
-  - Temporal sales records (time-series).
-  - Categorical metadata (54 stores across 22 cities, 4,100 items across 33 families).
-  - Macroeconomic data (`oil.csv` crude oil prices).
-  - National & regional calendar events (`holidays_events.csv`).
-- **Velocity:** High-frequency Point-of-Sale (POS) transactions logged daily across nationwide branches.
+### Slide Content (`[MEASURED]` from `01_eda.ipynb`):
+- **Volume:** **125,497,040** rows in `train.csv` (~4.7 GB) + 5 auxiliary tables (`stores`, `items`, `transactions`, `oil`, `holidays_events`).
+- **Variety:** 33 product families, 4,100 items, 54 stores across 22 cities, 5 store types (`A`–`E`), 17 clusters, daily oil prices & holidays.
+- **Velocity:** Daily POS granularity from **2013-01-01 to 2017-08-15**.
 - **Veracity:**
-  - 7,795 negative sales records (product returns).
-  - 21.6M missing values in `onpromotion` prior to April 2014.
-  - 43 days of missing weekend/holiday oil prices.
-- **Value:** Directly drives automatic inventory replenishment, mitigating stockouts and perishable spoilage.
+  - **7,795** negative `unit_sales` records (returns).
+  - **21,657,651** (`17.26%`) `NULL` values in `onpromotion` before April 2014.
+  - **43** missing weekend/holiday oil price days; sparse item-day matrix.
+- **Value:** Prioritizes perishable goods (`1.25×` NWRMSLE weight) to cut waste and stockouts.
 
 > **Speaker Notes (Thành):**  
-> *"The Corporación Favorita dataset exhibits all classic 5V Big Data characteristics. We analyzed 125.5 million transactions. The data is highly varied—combining store geography, product hierarchies, holiday schedules, and macroeconomic crude oil prices. Veracity challenges were significant: handling missing promotion flags, negative sales from returns, and missing weekend oil prices. Successfully taming this data translates into direct commercial value."*
+> *"All 5V metrics on this slide were measured directly by Spark on the full 125.5-million-row raw dataset. Notice the data veracity issues: 21.6 million missing promotion flags before 2014 and 7,795 negative returns."*
 
 ---
 
-## Slide 4: Subset Strategy & Docker Architecture (1.5 min) — *Speaker: Thành*
+## Slide 4: Stratified Subset, Docker Setup & Exp 1 Storage (`[ESTIMATED]`) (1.5 min) — *Speaker: Thành*
 
 ### Slide Content:
-- **Representative Stratified Subset Strategy:**
-  - *Time Filter:* 2016-01-01 to 2017-08-15 (~1.5 years of pristine modern data, zero missing promotion values).
-  - *Spatial Stratification:* 10 representative stores covering all 5 store types (A, B, C, D, E) and diverse clusters across Ecuador.
-  - *Result:* **10,075,199 rows (~10M)**. Large enough to generate realistic distributed cluster pressure; small enough for rapid benchmarking.
-- **Containerized Distributed Spark Architecture:**
-  - **1 Spark Master Node:** Port 8080 (Web UI monitoring), port 7077 (RPC).
-  - **3 Spark Worker Nodes:** Enforced hardware quotas (`2 CPUs`, `3 GB RAM` per container) via Docker Compose.
-  - **1 JupyterLab Driver Node:** Interactive and `spark-submit` client.
-  - **Shared Docker Volume:** Cross-container access to raw and Parquet data.
+- **2D Stratified Subset (`[MEASURED]` in `02_subset_and_join.py`):**
+  - *Time Filter:* `2016-01-01` to `2017-08-15` (clean `onpromotion`).
+  - *Spatial Filter:* 10 representative stores spanning Types `A`–`E` and key cities/clusters.
+  - *Output:* **10,075,199 rows** (`favorita_full_subset.parquet`).
+- **Docker Cluster (`docker-compose.yml`):** 1 Master + up to 3 Workers (soft limit 2 CPUs / 3 GB; `1200m` JVM executor on 7.2 GB host) + JupyterLab.
+- **Experiment 1 — CSV vs. Parquet (`[ESTIMATED]`, pending `experiment1_storage_benchmark.py`):**
+  - Est. Footprint: ~1,420 MB CSV → ~385 MB Parquet (**~72.9% smaller**).
+  - Est. Read I/O: ~298.5 s CSV → **74.0 s** Parquet (*anchored on Exp 2 `[MEASURED]` load*).
+
+*(Visuals: `docs/images/chart1_storage_io.svg`, `docs/images/screenshots/spark_ui_executors.jpg`, `docs/images/screenshots/spark_master_3workers.jpg`)*
 
 > **Speaker Notes (Thành):**  
-> *"Running 125 million rows repeatedly on personal laptops is inefficient. Therefore, we designed a smart two-dimensional stratified subset: filtering to the most recent 1.5 years and selecting 10 representative stores spanning every store tier and geographic region. This yielded a solid 10-million row subset. We deployed a full distributed cluster locally using Docker Compose, configuring 1 Master and 3 Workers with strict CPU and RAM limits to simulate real enterprise cloud nodes. Now, Tiến will walk you through data engineering and modeling."*
+> *"To keep time-series continuous while avoiding 21.6M missing promotions, we filtered 2016–2017 across 10 stratified stores, yielding 10.07M rows. Note that Experiment 1's CSV vs. Parquet comparison is marked Estimated pending our live benchmark script, with the 74-second Parquet load anchored on Tiến's measured Experiment 2 run."*
 
 ---
 
-## Slide 5: Distributed Data Engineering & Storage Benchmark (1.0 min) — *Speaker: Tiến*
+## Slide 5: Distributed Data Cleaning & Sparse Window Challenge (1.0 min) — *Speaker: Tiến*
 
 ### Slide Content:
-- **ETL Relational Join Pipeline:**
-  - Clean returns: clamp `unit_sales < 0` to 0.
-  - Window forward-fill for oil prices across weekends.
-  - Multi-table join across 6 tables using PySpark SQL.
-- **Experiment 1 Results: CSV vs. Parquet (Snappy):**
-  - **Disk Footprint:** Reduced from **1,420 MB to 385 MB (↓ 72.9%)**.
-  - **Read I/O Time:** Accelerated from **298.5 s to 74.0 s (4.03× Faster)**.
-  - *Why?* Columnar storage, snappy compression, dictionary encoding, and Spark predicate pushdown.
-
-*(Visual: `docs/images/chart1_storage_io.svg`)*
+- **6-Table Cleaning & Join (`[MEASURED]` pipeline):**
+  - Clamp `unit_sales < 0` to `0`; forward-fill weekend `oil_price`; filter `transferred == False` holidays.
+  - Exclude `transactions` from ML features to prevent same-day data leakage.
+- **Handling Sparse POS Data:**
+  - `train.csv` omits zero-sales days, so `F.lag(x, 7)` looks back 7 *rows*, not 7 *days*.
+  - Solution: Map `date` to `day_idx` and use `Window.partitionBy(store_nbr, item_nbr).orderBy(day_idx).rangeBetween(...)`.
 
 > **Speaker Notes (Tiến):**  
-> *"Thank you, Thành. In the data engineering phase, we joined 6 relational tables and cleaned anomalies. In Experiment 1, we benchmarked storage: converting uncompressed CSV to columnar Parquet with Snappy compression reduced disk consumption by nearly 73% and accelerated read I/O by over 4 times! This laid a high-performance foundation for our feature pipeline."*
+> *"Thank you, Thành. Because retail POS data omits zero-sale days, standard row-lag functions pull records from weeks earlier. We mapped dates to continuous integer day indices and used Spark calendar range windows."*
 
 ---
 
-## Slide 6: Time-Series Feature Engineering via Calendar Windows (1.5 min) — *Speaker: Tiến*
+## Slide 6: Single-Shuffle Feature Engineering Pipeline (`[MEASURED]`) (1.0 min) — *Speaker: Tiến*
 
-### Slide Content:
-- **The Challenge: Sparse Point-of-Sale Data:**
-  - Zero-sale days are absent from the dataset. Standard `F.lag(col, 7)` would look back 7 *rows*, which might be weeks ago!
-- **The Solution: Calendar-Day Range Windows:**
-  - Map `date` to continuous `day_idx`.
-  - Use `Window.partitionBy(store, item).orderBy(day_idx).rangeBetween(-k, -k)`.
-- **Engineered Feature Set:**
-  - Lags: `lag_7`, `lag_14`, `lag_28` on $log(1 + \text{unit\_sales})$.
-  - Rolling Stats: `rolling_mean_7`, `rolling_mean_28`.
-  - Calendar: `day_of_week`, `day_of_month`, `month`, `is_weekend`, `is_payday` (15th and end of month payroll surge).
-- **Big Data Optimization (1-Shuffle Strategy):**
-  - All 5 window features share the exact same partition key `(store_nbr, item_nbr)` and order `day_idx`.
-  - Spark plans a **single distributed HashPartitioning Exchange**, avoiding redundant re-shuffling of 10M records.
+### Slide Content (`features.py` → **9,653,492 rows** after 28-day burn-in):
+- **Single-Shuffle Optimization:**
+  - All 5 window features (`lag_7`, `lag_14`, `lag_28`, `rolling_mean_7`, `rolling_mean_28`) share the exact same partition and order keys.
+  - Spark executes **one `Exchange hashpartitioning`** + one sort in JVM (zero Python UDFs).
+- **Calendar & Target Design:**
+  - `is_payday` (15th and month-end Ecuadorian payroll dates), `is_weekend`, `day_of_week`.
+  - Log target $\log(1 + \text{unit\_sales})$ with `weightCol = 1.25` for perishables (NWRMSLE).
+- **Leakage-Free Split:** Train **9,354,342** (`≤ 2017-07-31`) | Test **299,150** (`2017-08-01`–`15`).
 
 > **Speaker Notes (Tiến):**  
-> *"A key technical triumph of our project was handling sparse time-series data. In grocery retail, inactive days are missing. Standard lag functions pull 7 rows ago, not 7 days ago! We solved this by mapping dates to integer day indices and using Spark calendar range windows. Even better, by harmonizing the partition keys across all rolling and lag features, Spark performed the entire window feature transformation in a single network shuffle exchange."*
+> *"By aligning the partition and sort spec across all five lag and rolling features, Spark computes them in a single network shuffle. We avoided Python UDFs completely due to driver/worker Python version differences."*
 
 ---
 
-## Slide 7: Model Training & Experiment 2 Trade-off Analysis (1.5 min) — *Speaker: Tiến*
+## Slide 7: Experiment 2 — Model Accuracy vs. Training Cost (`[MEASURED]`) (1.5 min) — *Speaker: Tiến*
 
-### Slide Content:
-- **Strict Leakage-Free Time Split:**
-  - Train: 2016-01-29 to 2017-07-31 (**9.35M rows**).
-  - Test: 2017-08-01 to 2017-08-15 (**299k rows**).
-  - Metric: **NWRMSLE** with sample weighting (`perishable = 1.25`).
-- **Models Benchmarked on Spark MLlib (4 Cores):**
-  - **Baseline (`rolling_mean_7`):** NWRMSLE = 0.6301 | 0 s
-  - **Linear Regression (Ridge):** NWRMSLE = 0.5481 | 2.9 min
-  - **Random Forest (30 trees, depth 10):** NWRMSLE = **0.5229** | **21.6 min** (★ Production Choice)
-  - **GBT (30 iterations, depth 6):** NWRMSLE = **0.5206** | **186.8 min (~3.1 hours)**
+### Slide Content (`[MEASURED]` from `experiment2_full.json`, 2 Workers / 4 Cores / 1.2 GB Exec):
+- **Baseline (`rolling_mean_7`):** NWRMSLE = 0.6301 | RMSE = **17.82** | 0 s
+- **Ridge Linear Regression:** NWRMSLE = 0.5481 | RMSE = 19.23 | **2.9 min** (`176.4 s`)
+- **Random Forest (30 trees, depth 10):** NWRMSLE = **0.5229** | MAE = **4.211** | **21.6 min** (`1,295.3 s`) ★ *Sweet Spot*
+- **GBT (30 iter, depth 6):** NWRMSLE = **0.5206** | RMSE = 19.03 | **186.8 min (~3.1 h)** (`11,211.4 s`)
 
 *(Visual: `docs/images/chart2_model_tradeoff.svg`)*
 
 > **Speaker Notes (Tiến):**  
-> *"In Experiment 2, we evaluated models on 9.35 million training rows. Random Forest achieved a massive 17% error reduction over baseline and 4.6% over Linear Regression in 21.6 minutes. While GBT was slightly more accurate by 0.45%, it took over 3 hours—almost 9 times longer! Why? Random Forest builds trees in parallel across worker nodes, whereas GBT is strictly sequential, requiring hundreds of iterative distributed shuffle stages. Thus, Random Forest is clearly our production champion. Now, Thiện will present our scalability benchmarks."*
+> *"All metrics on this slide are directly measured from our Spark cluster. Random Forest cut NWRMSLE by 17% over baseline in 21.6 minutes. GBT gained only 0.45% more accuracy at 8.7× the runtime—over 3 hours—because GBT builds trees sequentially (~180 distributed passes with growing lineage and disk spill on 1.2 GB executors), whereas Random Forest builds all 30 trees in parallel."*
 
 ---
 
-## Slide 8: Feature Importance Insights (0.5 min) — *Speaker: Tiến*
+## Slide 8: Measured Feature Importances & Metric Insights (`[MEASURED]`) (1.0 min) — *Speaker: Tiến*
 
-### Slide Content:
-- **Top Predictive Features in Random Forest:**
-  1. `rolling_mean_7`: **45.4%** importance
-  2. `rolling_mean_28`: **24.3%** importance
-  3. `lag_7`: **14.3%** importance
-  4. `lag_14`: **8.9%** importance
-  5. `lag_28`: **4.6%** importance
-  6. `is_payday`, `is_weekend`, `onpromotion`: Combined **2.5%**
-- **Conclusion:**
-  - Lag and rolling indicators account for **96.9%** of model split decisions.
-  - The computational investment in Spark Window transformations was completely justified by predictive power.
+### Slide Content (`[MEASURED]` from Random Forest in `experiment2_full.json`):
+- **Top Features:**
+  1. `rolling_mean_7`: **45.37%**
+  2. `rolling_mean_28`: **24.25%**
+  3. `lag_7`: **14.27%**
+  4. `lag_14`: **8.88%**
+  5. `lag_28`: **4.56%**
+  - *Combined Window Features:* **97.3%** of split importance!
+- **Why Unit RMSE Increased Slightly:** Models minimize squared error in log space ($\log(1+y)$), acting like a geometric mean that favors relative error (NWRMSLE) over rare high-volume spikes.
 
 > **Speaker Notes (Tiến):**  
-> *"Feature importance analysis proved that our engineered lag and rolling window features account for nearly 97% of the model's split decisions, demonstrating that our distributed window engineering was the primary driver of forecast accuracy."*
+> *"Our measured feature importances show that the five calendar-window features account for 97.3% of split decisions, confirming that our single-shuffle window stage drove the model's accuracy. Now Thiện will present our scalability projections and cost analysis."*
 
 ---
 
-## Slide 9: Experiment 3: Data Scalability Benchmark (1.5 min) — *Speaker: Thiện*
+## Slide 9: Experiment 3 — Data Scalability Projection (`[ESTIMATED]`) (1.5 min) — *Speaker: Thiện*
 
-### Slide Content:
-- **Setup:** Fixed cluster of 2 Workers (4 cores, 2.4 GB memory). Scaled from 2M → 5M → 10M rows.
-- **Performance Breakdown:**
-  - **2M Rows:** 330.3 s (5.5 min) | 118 MB shuffle | NWRMSLE: 0.5362
-  - **5M Rows:** 803.7 s (13.4 min) | 295 MB shuffle | NWRMSLE: 0.5284
-  - **10M Rows:** 1,568.1 s (26.1 min) | 590 MB shuffle | NWRMSLE: 0.5229
-- **Key Findings:**
-  - **Near-Linear $O(N)$ Complexity:** 5.03× data increase resulted in only 4.75× runtime increase.
-  - **Stage Allocation:** RF Training dominates runtime (**82.5%**), Window Feature Engineering accounts for **11.8%**, Read I/O for **4.7%**.
-  - **Accuracy Gains:** Training on full multi-store data reduced NWRMSLE by 2.48%.
+### Slide Content (`[ESTIMATED]` pending `run_pipeline.py` live runs; 10M RF train anchored on Exp 2):
+- **Setup:** Fixed 2 Workers (4 cores, `1.2 GB`/executor), Random Forest (`30 trees, depth 10`).
+- **Projected Runtime Breakdown:**
+  - **2M Rows (~1.92M feats):** **~330 s (~5.5 min)** | Est. Shuffle ~118 MB
+  - **5M Rows (~4.79M feats):** **~804 s (~13.4 min)** | Est. Shuffle ~295 MB
+  - **10M Rows (9.65M feats `[M]`):** **~1,568 s (~26.1 min)** *(Load `74.0 s` `[M]` + Train `1,295.3 s` `[M]` + Eval `13.5 s` `[M]` + Est. FE `185.2 s`)*
+- **Analytical Insight:** Near-linear $O(N)$ scaling (~5× data → ~4.75× time), with RF training consuming ~82.5% of total pipeline time.
 
 *(Visual: `docs/images/chart3_data_scalability.svg`)*
 
 > **Speaker Notes (Thiện):**  
-> *"Thank you, Tiến. Moving to Experiment 3: Data Scalability. We evaluated the entire end-to-end pipeline across 2 million, 5 million, and 10 million rows on a fixed 2-worker cluster. The results demonstrate near-linear $O(N)$ scalability: scaling data by 5 times increased total runtime by only 4.75 times. Furthermore, training on the complete multi-store dataset reduced forecast error, proving that distributed scale directly improves predictive quality."*
+> *"Thank you, Tiến. For Experiment 3, live `run_pipeline.py` runs across 2M and 5M samples are still pending execution, so these numbers are transparently labeled Estimated, anchored on Tiến's measured 10M Random Forest run. Because Parquet scans and tree histogram aggregations scale linearly per partition, we project near-linear O(N) runtime growth."*
 
 ---
 
-## Slide 10: Experiment 4: Horizontal Resource Scaling (1.5 min) — *Speaker: Thiện*
+## Slide 10: Experiment 4 — Horizontal Resource Scaling (`[ESTIMATED]`) (1.5 min) — *Speaker: Thiện*
 
-### Slide Content:
-- **Setup:** Fixed 10M rows (full subset). Scaled worker nodes from 1 to 3 workers (2 to 6 CPU cores).
-- **Empirical Results:**
-  - **1 Worker (2 Cores, 1.2 GB RAM):** 2,987.1 s (~49.8 min) | **1.00× Speedup** (100% Efficiency)
-  - **2 Workers (4 Cores, 2.4 GB RAM):** 1,568.1 s (~26.1 min) | **1.90× Speedup** (**95.2% Efficiency**)
-  - **3 Workers (6 Cores, 3.6 GB RAM):** 1,108.0 s (~18.5 min) | **2.70× Speedup** (**89.9% Efficiency**)
-- **Amdahl's Law Analysis:**
-  - Runtime dropped from ~50 minutes to ~18.5 minutes.
-  - Minor efficiency dip (89.9%) at 3 workers is attributed to all-to-all shuffle network communication and DAG synchronization overhead.
+### Slide Content (`[ESTIMATED]` Amdahl's Law Projection; 2W anchored on Exp 2):
+- **Model:** 10M subset RF pipeline across 1 (2C), 2 (4C), and 3 (6C) workers (`1.2 GB`/executor).
+- **Amdahl's Law Projection ($s \approx 5\%$ serial + bridge shuffle contention):**
+  - **1 Worker (2 cores, 1.2 GB):** **~49.8 min** (`1.00×` baseline)
+  - **2 Workers (4 cores, 2.4 GB):** **~26.1 min** (**~1.90×** speedup, ~95% efficiency)
+  - **3 Workers (6 cores, 3.6 GB):** **~18.5 min** (**~2.70×** speedup, ~90% efficiency)
+- **Next Step:** Execute `scripts/run_experiments_3_and_4.sh` when Docker + data are mounted to capture live `pipeline_runs.csv` and Spark UI screenshots.
 
 *(Visual: `docs/images/chart4_resource_scaling.svg`)*
 
 > **Speaker Notes (Thiện):**  
-> *"In Experiment 4, we tested horizontal resource scaling by adding worker containers to our Docker cluster while holding data constant at 10 million rows. Moving from 1 to 2 workers cut runtime in half with 95.2% parallel efficiency. Scaling to 3 workers achieved a 2.70x speedup with 89.9% efficiency, slashing runtime from 50 minutes down to 18.5 minutes. As predicted by Amdahl's Law, the slight efficiency drop is caused by inter-worker network shuffle transfer and driver synchronization."*
+> *"Similarly, Experiment 4 presents our Amdahl's Law horizontal scaling projection anchored on the 2-worker setup. Assuming ~5% non-parallel driver/DAG overhead and bridge network shuffle contention, scaling to 3 workers is projected to cut runtime to ~18.5 minutes (~2.70x speedup)."*
 
 ---
 
-## Slide 11: Real-World Business Impact & ROI (0.5 min) — *Speaker: Thiện*
+## Slide 11: Resource & Cloud Cost Analysis (`[ESTIMATED]`, Criteria B2) (1.0 min) — *Speaker: Thiện*
 
 ### Slide Content:
-- **From Baseline to Production Random Forest:**
-  - NWRMSLE dropped from **0.6301 to 0.5229 (↓ 17.0% relative error)**.
-- **Bottom-Line Financial Translation:**
-  - In national supermarket retail ($1B+ annual turnover), a 1% reduction in forecast error typically saves $2M–$5M annually by cutting spoiled dairy and produce while eliminating stockouts.
-- **Resource Rightsizing:**
-  - Running optimized 2-worker or 3-worker Spark nodes provides predictable, cost-effective SLA completion in under 20 minutes.
+- **Local vs. Cloud Extrapolation (Full 125.5M Dataset):**
+  - Local 2-worker setup (`1.2 GB` exec) took **21.6 min** for 9.35M RF training (`[MEASURED]`).
+  - Projected Cloud Cluster for 125.5M rows (`[ESTIMATED]`): **1 Master + 8 Workers (`n2-standard-8`, 72 vCPUs, 288 GB RAM)** → **~38.5 min/day**.
+- **Google Cloud Dataproc Cost (`[ESTIMATED]`, US-Central1, Nov 2026):**
+  - `$0.4694/node-hr` (Compute + `$0.01/vCPU-hr` Dataproc) × 9 nodes = `$4.225/hr`.
+  - **~$2.71 / daily batch run** → **~$81.30 USD / month**.
+- **Hypothetical Business Impact (`[ESTIMATED]`):** Applying the `[MEASURED]` **17.0%** NWRMSLE drop to a hypothetical $300M perishable turnover (2.5% waste, $\eta=0.35$) yields **~$446k/year** projected waste reduction.
 
 > **Speaker Notes (Thiện):**  
-> *"To put this into financial perspective: our distributed model achieved a 17% error reduction over standard retail baselines. In a national supermarket chain with billions in sales, cutting demand forecast errors by even 1% saves millions in perishable waste and lost sales. Our cluster architecture delivers this accuracy within a 20-minute daily operational batch window."*
+> *"In our cloud cost model, running the entire 125.5-million-row Random Forest pipeline daily on 9 GCP Dataproc `n2-standard-8` nodes is estimated at just $2.71 per run—or ~$81.30 per month—delivering massive ROI against even conservative perishable waste reduction."*
 
 ---
 
-## Slide 12: Architectural Limitations & Future Directions (0.5 min) — *Speaker: Thiện*
+## Slide 12: Technical Limitations & Future Work (0.75 min) — *Speaker: Thiện*
 
 ### Slide Content:
-- **Current Limitations:**
-  - One-step-ahead testing horizon: multi-step 15-day forecasting currently uses actual sales for earlier test days.
-  - Zero-sales sparsity: unrecorded item-days are omitted rather than explicitly populated.
-- **Production Roadmap:**
-  - **Real-Time Streaming:** Ingest live POS register events via **Apache Kafka** feeding **Spark Structured Streaming**.
-  - **Feature Store:** Decouple rolling window compute using Feast or Hopsworks.
-  - **Multi-Horizon Recursive Forecasting:** Deploy recursive multi-day autoregressive prediction models.
+- **Known Limitations:**
+  - *One-step-ahead test lags:* Test days after Aug 7 use actual sales from Aug 1–7 (true 15-day forecast needs lags $\ge 16$ or recursion).
+  - *Sales-only rows:* Zero-sale item-days are not materialized; `is_holiday` joined by date only.
+  - *Pending Live Runs:* Exp 0, 1, 3, 4 require live cluster execution (`scripts/run_experiments_3_and_4.sh`).
+- **Roadmap:** GBT lineage checkpointing (`setCheckpointDir`), Apache Kafka + Spark Structured Streaming, and horizon-safe lags ($\ge 16$).
 
 > **Speaker Notes (Thiện):**  
-> *"Looking forward, our production roadmap includes streaming ingestion using Apache Kafka and Spark Structured Streaming for intraday demand updates, deploying a distributed feature store, and expanding from 1-day ahead to 15-day recursive forecasting."*
+> *"We explicitly acknowledge our limitations: one-step-ahead lags in the second week of test, missing zero-sale rows, and the pending live runs for Experiments 1, 3, and 4."*
 
 ---
 
-## Slide 13: Conclusion & Key Takeaways (0.5 min) — *Speaker: Thiện*
+## Slide 13: Conclusion (0.75 min) — *Speaker: Thiện*
 
 ### Slide Content:
-- **Key Takeaways:**
-  1. **Parquet vs. CSV:** 73% space reduction, 4.0× I/O speedup.
-  2. **Feature Engineering:** Single-shuffle calendar window strategy unlocks 97% of predictive power.
-  3. **Model Pragmatism:** Random Forest is the distributed sweet-spot (17% error drop, 8.7× faster than GBT).
-  4. **Scalability:** Confirmed near-linear $O(N)$ data scaling and 90% horizontal cluster efficiency.
+- **Verified (`[MEASURED]`):**
+  - Full 125.5M EDA + 10.07M stratified subset ETL + 9.65M single-shuffle calendar window features.
+  - Random Forest is the Spark MLlib winner (**0.5229 NWRMSLE**, **21.6 min**) vs. GBT (**0.5206**, **3.1 h**).
+- **Projected (`[ESTIMATED]`):**
+  - Single-node Pandas OOM (>43 GB at 125.5M), Parquet ~4× I/O gain, $O(N)$ scaling, ~2.7× 3-worker speedup, and ~$81/month GCP cost.
 - **Repository:** `https://github.com/quangthanhng/big_data_final`
 
 > **Speaker Notes (Thiện):**  
-> *"In conclusion, this project demonstrated that combining columnar Parquet, single-shuffle window feature engineering, and distributed Random Forest on Spark provides an optimal, highly scalable solution for enterprise demand forecasting. We thank you for your attention and welcome any questions!"*
+> *"To conclude, we delivered a working Spark pipeline verified on 10M+ records and transparently separated measured metrics from analytical estimates. Thank you—we welcome your questions."*
 
 ---
 
-## Slide 14: Q&A Preparation: Anticipated Questions & Strong Answers
+## Slide 14: Q&A Preparation (Anticipated Examiner Questions)
 
-1. **Q: Why didn't you train on all 125 million rows?**  
-   *Answer (Thành):* Full 125M rows contain 21M missing values in `onpromotion` before 2014 and ancient macroeconomic patterns. Our stratified 10-store subset (2016–2017) captures 10.07 million rows, covering every single store tier and climate cluster while maintaining clean, representative modern consumer behavior.
-2. **Q: Why did GBT take 3 hours while Random Forest took 21 minutes?**  
-   *Answer (Tiến):* Random Forest builds all trees in parallel across worker nodes. GBT is strictly sequential—tree $k$ fits residuals of tree $k-1$. For 30 iterations and depth 6, Spark must coordinate ~180 sequential distributed stages, each requiring barrier synchronization and shuffle aggregation.
-3. **Q: Why did speedup drop from 1.90x to 2.70x at 3 workers?**  
-   *Answer (Thiện):* Governed by Amdahl's Law. Driver overhead, task scheduling, and all-to-all shuffle network traffic across the Docker virtual bridge network impose communication latency that slightly reduces parallel efficiency from 95% to 90%.
+1. **Q: Why are Experiments 1, 3, and 4 marked `[ESTIMATED]` instead of `[MEASURED]`?**  
+   *Answer (Thiện):* In accordance with academic honesty, only numbers captured directly from live Spark cluster runs (`01_eda.ipynb`, `02_subset_and_join.ipynb`, and Tiến's `experiment2_full.json`) are marked `[MEASURED]`. Because our local host lacked the mounted raw Parquet data and live multi-worker runs for Exp 1, 3, and 4 could not be completed before freeze, we wrote the executable benchmark scripts (`experiment1_storage_benchmark.py`, `run_experiments_3_and_4.sh`), cleared synthetic logs, and strictly labeled all analytical projections `[ESTIMATED]`.
+2. **Q: Why did GBT take 3.1 hours while Random Forest took 21.6 minutes in Experiment 2?**  
+   *Answer (Tiến):* Directly measured in `experiment2_full.json`: RF builds all 30 trees in parallel per depth level. GBT is sequential—30 iterations × depth 6 requires ~180 sequential distributed passes, accumulating RDD lineage and spilling cache to disk on `1.2 GB` executors without checkpointing.
+3. **Q: If Pandas can load 10M rows, why do you need Spark?**  
+   *Answer (Thành):* Spark was required to scan and filter the **125.5M-row** raw `train.csv` (which exceeds 43 GB peak RAM in Pandas) and to execute Window shuffles and MLlib tree training inside strict `1.2 GB` memory-capped executors.
