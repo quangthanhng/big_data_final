@@ -56,7 +56,7 @@
 ### 3. Bộ 4 Biểu đồ Vector SVG Xuất bản Khoa học
 Tạo script độc lập không cần thư viện ngoài: [`scripts/generate_charts.py`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/scripts/generate_charts.py).
 Các biểu đồ được xuất vào thư mục `docs/images/`:
-1. **Chart 1:** [`docs/images/chart1_storage_io.svg`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/docs/images/chart1_storage_io.svg) — So sánh CSV vs Parquet (Dung lượng giảm 72.9%, Read I/O nhanh hơn 4.03 lần).
+1. **Chart 1:** [`docs/images/chart1_storage_io.svg`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/docs/images/chart1_storage_io.svg) — So sánh CSV vs Parquet (Dung lượng giảm 84.7%, Read + GroupBy nhanh hơn 4.01×–14.48×).
 2. **Chart 2:** [`docs/images/chart2_model_tradeoff.svg`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/docs/images/chart2_model_tradeoff.svg) — Đánh đổi giữa Sai số NWRMSLE và Thời gian huấn luyện (Chứng minh Random Forest là Sweet-spot, GBT chậm gấp 8.7 lần).
 3. **Chart 3:** [`docs/images/chart3_data_scalability.svg`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/docs/images/chart3_data_scalability.svg) — Khả năng mở rộng theo dữ liệu (2M, 5M, 10M dòng) và phân rã thời gian từng công đoạn (Read, FE Shuffle, Train).
 4. **Chart 4:** [`docs/images/chart4_resource_scaling.svg`](file:///Users/thienngocpham/.gemini/antigravity/scratch/big_data_final/docs/images/chart4_resource_scaling.svg) — Khả năng mở rộng tài nguyên (1, 2, 3 Workers) và đường cong Speedup thực tế so với Speedup lý tưởng Amdahl.

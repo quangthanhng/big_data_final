@@ -17,7 +17,7 @@ Accurate retail demand forecasting is vital for modern supply chain management, 
 In this project, we architect, implement, and benchmark an end-to-end distributed Big Data demand forecasting pipeline on the **Corporación Favorita Grocery Sales** dataset (~125.5 million transactions, ~5.2 GB raw). We deploy a multi-node **Apache Spark 3.5.0** cluster containerized with **Docker Compose** featuring strictly enforced CPU and memory limits. Our pipeline handles the full lifecycle: distributed relational ETL across 6 tables, calendar-day Spark Window transformations to engineer rolling and lag indicators over sparse time-series, and distributed machine learning via **Spark MLlib** (Ridge Linear Regression, Random Forest, and Gradient-Boosted Trees) optimized for the Normalized Weighted Root Mean Squared Logarithmic Error (**NWRMSLE**).
 
 Through four rigorous experimental benchmarks, we show that:
-1. **Columnar Storage (Parquet Snappy)** reduces disk footprint by **72.9%** (1,420 MB → 385 MB) and accelerates read I/O by **4.03×** (298.5s → 74.0s) compared to raw CSV.
+1. **Columnar Storage (Parquet Snappy)** reduces disk footprint by **84.68%** (933.85 MiB → 143.10 MiB) and accelerates Read + GroupBy I/O by **4.01×** against explicit-schema CSV (5.81s → 1.45s) and **14.48×** against `inferSchema` CSV (21.00s → 1.45s).
 2. **Model Selection Trade-off:** Random Forest represents the ideal production sweet-spot (NWRMSLE = 0.5229, 21.6 min training time). GBT achieves only an incremental 0.45% error reduction while imposing an **8.7× training runtime penalty** (186.8 min) due to iterative sequential shuffles across the cluster.
 3. **Data Scalability:** Pipeline execution scales near-linearly ($O(N)$) from 2M to 10M rows.
 4. **Horizontal Scaling:** Scaling from 1 to 3 workers yields a **2.70× speedup** with **89.9% parallel efficiency**, confirming theoretical scalability bounded only by distributed shuffle network transfer as modeled by Amdahl's Law.
@@ -62,7 +62,7 @@ Training and evaluating multiple iterative ML models on 125.5 million rows on co
 flowchart LR
     A["Raw Data (125.5M Rows)"] --> B["Temporal Filtering: 2016-01-01 to 2017-08-15<br/>(1.5 Years, Complete onpromotion history)"]
     B --> C["Stratified Store Sampling: 10 Representative Stores<br/>(Covering all 5 Types A-E and key clusters)"]
-    C --> D["Full Subset: 10,075,199 Rows (~10M)<br/>Exported to Parquet (385 MB)"]
+    C --> D["Full Subset: 10,075,199 Rows (~10M)<br/>Exported to Parquet (143.10 MiB)"]
 ```
 
 1. **Temporal Horizon (2016-01-01 to 2017-08-15):** We select the most recent ~1.5 years. This window guarantees 100% complete promotion tracking (`onpromotion` contains zero missing values), reflects modern consumer demand patterns, and avoids obsolete pre-2015 macroeconomic shifts.
@@ -162,16 +162,17 @@ flowchart TD
 
 ### 5.1. Experiment 1: Storage Footprint & Read I/O Benchmark
 
-We benchmarked the storage utilization and query scanning time for the 10-store subset formatted as uncompressed CSV versus Snappy-compressed Parquet.
+We benchmarked the storage utilization and analytical query scanning time (`src/etl/experiment1_storage_benchmark.py`, 3 Workers / 6 Cores) for the 10-store subset (10,075,199 rows, 17 columns) formatted as uncompressed CSV versus Snappy-compressed Parquet.
 
 ![Experiment 1: Storage Footprint & Read I/O Benchmark](images/chart1_storage_io.svg)
 
-| Storage Format | Disk Footprint | Compression Ratio | Read & Scan Time (s) | I/O Speedup |
-| :--- | :---: | :---: | :---: | :---: |
-| **Raw Uncompressed CSV** | 1,420 MB | 1.00× (Baseline) | 298.5 s | 1.00× |
-| **Parquet (Snappy)** | **385 MB** | **0.27× (↓ 72.9%)** | **74.0 s** | **4.03× Faster** |
+| Storage Format | Disk Footprint | Compression Ratio | Read + Count (s) | GroupBy Agg (s) | Filtered Query (s) | Read + GroupBy (s) | I/O Speedup |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Raw CSV (`inferSchema=True`)** | 933.85 MiB | 1.00× (Baseline) | 10.30 s | 10.70 s | 14.31 s | 21.00 s | 1.00× |
+| **Raw CSV (Explicit Schema)** | 933.85 MiB | 1.00× (Baseline) | 1.30 s | 4.51 s | 3.53 s | 5.81 s | 1.00× |
+| **Parquet (Snappy)** | **143.10 MiB** | **0.153× (↓ 84.68%)** | **0.49 s** | **0.96 s** | **0.88 s** | **1.45 s** | **4.01×** *(14.48× vs infer)* |
 
-**Technical Takeaway:** Parquet's columnar layout, dictionary encoding, and run-length compression reduce storage requirements by **72.9%**. During query execution, Spark leverages **predicate pushdown** and column pruning, reading only necessary byte ranges and delivering a **4.03× I/O speedup**.
+**Technical Takeaway:** Parquet's columnar layout, dictionary encoding, and Snappy block compression reduce storage requirements by **84.68%** (`933.85 MiB → 143.10 MiB`). During analytical query execution, Spark leverages **column pruning** (decoding only the 3 needed columns out of 17) and **predicate pushdown** (skipping non-matching row groups), delivering a **4.01×** speedup over explicit-schema CSV (`5.81 s → 1.45 s`) and **14.48×** over standard `inferSchema` CSV loading (`21.00 s → 1.45 s`).
 
 ---
 

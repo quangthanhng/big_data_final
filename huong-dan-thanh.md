@@ -4,7 +4,7 @@
 > **Vai trò:** Data & Infrastructure Engineer (Hạ tầng Docker + Tiền xử lý Dữ liệu)  
 > **Dự án:** Corporación Favorita Grocery Sales Forecasting trên Apache Spark  
 > **Khung thời gian tổng:** 16/11 – 05/12/2026  
-> **Trạng thái hiện tại (Tính đến ngày 18/11/2026):** **ĐÃ HOÀN THÀNH 50% GIAI ĐOẠN 1 (Đúng tiến độ 100%)**
+> **Trạng thái hiện tại (Tính đến ngày 01/12/2026):** **ĐÃ HOÀN THÀNH CODE & THÍ NGHIỆM 1 + BẢN HƯỚNG DẪN SLIDE/Q&A (Còn bước chụp ảnh Spark UI & tập thuyết trình cùng nhóm)**
 
 ---
 
@@ -17,13 +17,13 @@ Bảng dưới đây ánh xạ trực tiếp từng phần việc kỹ thuật v
 | **Bước 1** | Dựng cụm Apache Spark (1 Master + 3 Workers) + JupyterLab bằng Docker Compose | **Giai đoạn 1:**<br>16/11 – 17/11 *(2 ngày)* | File `docker-compose.yml` chạy ổn định, Spark UI hiển thị 3 Workers ALIVE. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
 | **Bước 2** | Tải dataset Kaggle Favorita (5GB) & Giải nén ra các file CSV chuẩn | **Giai đoạn 1:**<br>18/11 *(Buổi sáng)* | Thư mục `data/raw/` chứa đủ 6 file CSV gốc: `train.csv`, `stores.csv`,... | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
 | **Bước 3** | Chạy EDA phân tích 5V & Khảo sát phân bố 54 cửa hàng (`01_eda.ipynb`) | **Giai đoạn 1:**<br>18/11 *(Buổi chiều)* | Notebook `01_eda.ipynb` có outputs đầy đủ: 125.5M dòng, 33 families, 5 types. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
-| **Bước 4** | Lọc Subset đại diện (2016–2017, 10 stores), Join 6 bảng, Data Cleaning | **Giai đoạn 1:**<br>19/11 *(Ngày mai)* | Script `02_subset_and_join.py` làm sạch và kết nối thành 1 DataFrame duy nhất. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
-| **Bước 5** | **Xuất file Parquet:**<br>• Sample 100k dòng (gửi Tiến)<br>• Full Subset 15M dòng | **Giai đoạn 1:**<br>19/11 – 20/11<br>**(Mốc Sync 20/11)** | • `favorita_sample_100k.parquet` *(giao Tiến ngày 19/11)*<br>• `favorita_full_subset.parquet` *(xong ngày 20/11)* | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
-| **Bước 6** | Chuẩn bị dữ liệu CSV đối chứng & Script đo đạc Thí nghiệm 1 | **Giai đoạn 2:**<br>21/11 – 22/11 | Script benchmark đo I/O Time và Disk Usage giữa CSV và Parquet. | 📌 Chưa bắt đầu |
-| **Bước 7** | Thực thi **Thí nghiệm 1** (Storage & I/O Benchmark: CSV vs. Parquet) | **Giai đoạn 2:**<br>23/11 – 24/11 | Bảng số liệu I/O speedup, tỷ lệ nén dung lượng + Screenshots Spark Web UI. | 📌 Chưa bắt đầu |
-| **Bước 8** | Viết nháp kỹ thuật phần *System Architecture & Data Pipeline* gửi Thiện | **Giai đoạn 2:**<br>25/11<br>**(Mốc Sync 25/11)** | File nháp 1–2 trang bằng tiếng Anh bàn giao cho Thiện ghép vào Báo cáo. | 📌 Chưa bắt đầu |
-| **Bước 9** | Soạn thảo nội dung giải thích tính đại diện của Subset & chuẩn bị Slide phần 1 | **Giai đoạn 3:**<br>26/11 – 30/11 | 3–4 slide tiếng Anh về Problem, 5V, Hạ tầng Docker và Subset Strategy. | 📌 Chưa bắt đầu |
-| **Bước 10** | Đọc chéo báo cáo, duyệt số liệu và Rehearsal thuyết trình tiếng Anh (~4.5 phút) | **Giai đoạn 4 & 5:**<br>01/12 – 05/12 | Thuyết trình thử nghiệm 15 phút cùng nhóm, sẵn sàng bảo vệ đề tài. | 📌 Chưa bắt đầu |
+| **Bước 4** | Lọc Subset đại diện (2016–2017, 10 stores), Join 6 bảng, Data Cleaning | **Giai đoạn 1:**<br>19/11 | Script `02_subset_and_join.py` làm sạch và kết nối thành 1 DataFrame duy nhất. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
+| **Bước 5** | **Xuất file Parquet:**<br>• Sample 100k dòng (gửi Tiến)<br>• Full Subset 10M dòng | **Giai đoạn 1:**<br>19/11 – 20/11<br>**(Mốc Sync 20/11)** | • `favorita_sample_100k.parquet` *(giao Tiến ngày 19/11)*<br>• `favorita_full_subset.parquet` *(10.07M dòng, 143.10 MiB)* | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
+| **Bước 6** | Chuẩn bị dữ liệu CSV đối chứng & Script đo đạc Thí nghiệm 1 | **Giai đoạn 2:**<br>21/11 – 22/11 | Script `src/etl/experiment1_storage_benchmark.py` đo I/O Time & Disk Footprint. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Đạt 100%)* |
+| **Bước 7** | Thực thi **Thí nghiệm 1** (Storage & I/O Benchmark: CSV vs. Parquet) | **Giai đoạn 2:**<br>23/11 – 24/11 | Kết quả thật lưu tại `results/experiment1/` & `src/etl/results/`, đồng bộ vào `chart1_storage_io.svg` & báo cáo. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Chờ bổ sung screenshot Spark UI)* |
+| **Bước 8** | Đồng bộ nội dung kỹ thuật *System Architecture & Data Pipeline* vào Báo cáo | **Giai đoạn 2:**<br>25/11<br>**(Mốc Sync 25/11)** | Đã cập nhật số liệu thật vào `docs/FINAL_REPORT_EN.md`. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span> |
+| **Bước 9** | Soạn thảo kịch bản thuyết trình Slides 1–4 & Q&A cho Thành | **Giai đoạn 3:**<br>26/11 – 30/11 | File `docs/THANH_PRESENTATION_GUIDE.md` chi tiết ~4.5 phút + Q&A. | <span style="color:green;font-weight:bold;">✅ ĐÃ XONG</span><br>*(Cần làm file PPTX/Slides)* |
+| **Bước 10** | Tạo file Slide (.pptx/Canva), chụp Spark UI & Rehearsal thuyết trình tiếng Anh (~4.5 phút) | **Giai đoạn 4 & 5:**<br>01/12 – 05/12 | Thuyết trình thử nghiệm 15 phút cùng Tiến & Thiện, sẵn sàng bảo vệ đề tài. | <span style="color:orange;font-weight:bold;">⏳ ĐANG LÀM</span> |
 
 ---
 

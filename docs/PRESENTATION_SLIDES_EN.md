@@ -89,14 +89,14 @@
   - Window forward-fill for oil prices across weekends.
   - Multi-table join across 6 tables using PySpark SQL.
 - **Experiment 1 Results: CSV vs. Parquet (Snappy):**
-  - **Disk Footprint:** Reduced from **1,420 MB to 385 MB (↓ 72.9%)**.
-  - **Read I/O Time:** Accelerated from **298.5 s to 74.0 s (4.03× Faster)**.
-  - *Why?* Columnar storage, snappy compression, dictionary encoding, and Spark predicate pushdown.
+  - **Disk Footprint:** Reduced from **933.85 MiB to 143.10 MiB (↓ 84.7%)**.
+  - **Read + GroupBy Time:** Accelerated from **5.81 s (explicit schema) / 21.00 s (inferSchema) to 1.45 s (4.01× to 14.48× Faster)**.
+  - *Why?* Columnar storage, Snappy compression, dictionary encoding, column pruning, and Spark predicate pushdown.
 
 *(Visual: `docs/images/chart1_storage_io.svg`)*
 
 > **Speaker Notes (Tiến):**  
-> *"Thank you, Thành. In the data engineering phase, we joined 6 relational tables and cleaned anomalies. In Experiment 1, we benchmarked storage: converting uncompressed CSV to columnar Parquet with Snappy compression reduced disk consumption by nearly 73% and accelerated read I/O by over 4 times! This laid a high-performance foundation for our feature pipeline."*
+> *"Thank you, Thành. In the data engineering phase, we joined 6 relational tables and cleaned anomalies. In Experiment 1, we benchmarked storage: converting uncompressed CSV to columnar Parquet with Snappy compression reduced disk consumption by nearly 85% and accelerated Read + GroupBy execution by 4 times over explicit-schema CSV—and over 14 times over inferSchema CSV! This laid a high-performance foundation for our feature pipeline."*
 
 ---
 
@@ -234,7 +234,7 @@
 
 ### Slide Content:
 - **Key Takeaways:**
-  1. **Parquet vs. CSV:** 73% space reduction, 4.0× I/O speedup.
+  1. **Parquet vs. CSV:** 84.7% space reduction, 4.01×–14.48× I/O speedup.
   2. **Feature Engineering:** Single-shuffle calendar window strategy unlocks 97% of predictive power.
   3. **Model Pragmatism:** Random Forest is the distributed sweet-spot (17% error drop, 8.7× faster than GBT).
   4. **Scalability:** Confirmed near-linear $O(N)$ data scaling and 90% horizontal cluster efficiency.
