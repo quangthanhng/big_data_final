@@ -23,6 +23,11 @@
      - `exp4_2w` (`2` workers, `4` cores): **`432.02 s`** (**`1.20×`**, tối ưu nhất khi khớp `4/4` CPU vật lý của VM).
      - `exp4_3w` (`3` workers, `6` vCPUs): **`527.42 s`** (**`0.985×`**, chậm hơn 2W do 6 vCPU vượt quá 4 CPU vật lý + 3-way bridge shuffle).
 
+  - **Phân tích cực đắt giá cho phần bảo vệ:**
+    - `exp4_2w` đạt `NWRMSLE = 0.52340` khớp sát mức `0.52294` của Tiến ở Exp 2 (chỉ lệch `0.00046` ≈ `0.09%` do khác partition layout sau AQE khi chạy `run_pipeline.py` in-memory vs đọc `favorita_features.parquet` 16 file của `train_models.py`, làm `subsamplingRate=0.7` theo `(seed + partitionIndex)` lấy mẫu hơi khác nhẹ).
+    - Thời gian train `382.61 s` nhanh hơn **3.39×** so với `1,295.33 s` của Tiến vì Exp 4 chạy trên **Apple Silicon Mac (`aarch64`, 16 GB RAM, `5.784 GiB` Docker VM)** trong `SparkSession` sạch, còn Exp 2 chạy trên máy Windows/WSL2 (`~4.8 GB` VM RAM, x86) vừa cache cả `train`/`test` vừa chạy sau `LinearRegression` nên bị spill ra đĩa WSL2 nhiều hơn.
+    - **3 Workers (`6` vCPUs) chậm hơn 2 Workers (`527.42 s` vs. `432.02 s`)** vì 6 vCPU vượt quá 4 CPU vật lý của Docker VM (`CPU oversubscription`) + tăng chi phí 3-way bridge shuffle.
+
 2. **Những phần giữ nhãn ƯỚC LƯỢNG (`[ESTIMATED]`):**
    - Ngoại suy Pandas lên **125.5M dòng** (`~35.6 GB` Peak RSS) và **125.5M + Feature Engineering + Sort** (`~51.6 GB` Peak RSS).
    - Chi phí **Cloud Dataproc** (`~$2.71/ngày`, `~$81.30/tháng` cho cụm 9 node `n2-standard-8`) và Mô hình tài chính giả định (`~$446k/năm`).

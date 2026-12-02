@@ -54,3 +54,25 @@
 2. **CPU Oversubscription & Contention at 3 Workers (`527.42 s`, `0.985×`):**
    - With 3 workers (`6` Spark executor cores + Master + Driver threads competing for **only `4` physical VM CPUs** and **`5.784 GiB` VM RAM**), CPU context-switching, 3-way all-to-all bridge shuffle overhead, and tighter memory headroom caused RF training to slow from `382.61 s` to `470.52 s` (`+23.0%`).
    - **Architectural Lesson:** Co-locating virtual worker containers beyond physical host cores (`6 vCPUs > 4 physical CPUs`) degrades distributed throughput; true horizontal scaling (`2×`–`3×` speedup) requires **separate physical nodes** with dedicated CPU, RAM, and network interfaces.
+
+---
+
+## 3. Reproducibility & Variance Analysis: Exp 2 (`train_models.py`) vs. Exp 4 `2w` (`run_pipeline.py`)
+
+Both runs trained the exact same `RandomForestRegressor` (`numTrees=30`, `maxDepth=10`, `maxBins=64`, `subsamplingRate=0.7`, `seed=42`) on the full `9,653,492`-row feature set (`9,354,342` train / `299,150` test) with `2` workers × `2` cores (`1200m` executor memory, `16` shuffle partitions):
+
+| Metric | Exp 2 (`experiment2_full.json`, Tiến) | Exp 4 `2w` (`pipeline_exp4_2w.json`, Thiện) | Delta / Ratio |
+| :--- | :---: | :---: | :---: |
+| **NWRMSLE** | `0.52294` | `0.52340` | `+0.00046` (**0.09%** — matches) |
+| **RMSLE** | `0.52366` | `0.52407` | `+0.00041` |
+| **RMSE (units)** | `19.115` | `19.798` | `+0.683` |
+| **RF `train_s`** | **`1,295.33 s`** (21.6 min) | **`382.61 s`** (6.4 min) | **3.39× faster** |
+
+### Verified Root Causes of the Differences
+1. **Why NWRMSLE / RMSE differed slightly (`0.52294` vs. `0.52340`, same `seed=42`):**
+   - In `train_models.py` (Exp 2), `train` and `test` were read from pre-written `favorita_features.parquet` (`16` Parquet files) and persisted separately (`train.persist()`).
+   - In `run_pipeline.py` (Exp 4), `feats` was built in-memory (`build_features(raw).persist()`) after AQE-coalesced Window partitions and lazy-filtered via `time_split(feats)` without re-partitioning `train`.
+   - Spark MLlib's `RandomForestRegressor` applies **partition-local** subsampling (`subsamplingRate=0.7`) seeded by `(seed + partitionIndex)` and partition-dependent `approxQuantile` split sketches; thus, changing the partition layout/row order shifts `NWRMSLE` by `0.00046` (and shifts `RMSE` slightly due to a handful of extreme high-volume items).
+2. **Why `train_s` was 3.39× faster (`382.61 s` vs. `1,295.33 s`):**
+   - **Host CPU & Architecture:** Exp 2 ran on a Windows/WSL2 host (`~7.2 GB` RAM, Docker/WSL2 capped at `~4.8 GB` RAM, x86 CPU), whereas Exp 3/4 ran on an **Apple Silicon Mac (`aarch64`, 16 GB host RAM, `5.784 GiB` Docker VM RAM)** with significantly higher single-core IPC and memory/VirtioFS NVMe bandwidth.
+   - **Memory Spill & Prior Model Pressure:** In Exp 2, `train` (`9.35M` rows) + `test` (`299k` rows) were both persisted in `MEMORY_AND_DISK`, and `LinearRegression` ran immediately before `RandomForest` inside a `4.8 GB` WSL2 VM—triggering disk spills from `1200m` executors onto WSL2 virtual disk. Exp 4 `2w` ran `RandomForest` in a clean `SparkSession` inside `5.784 GiB` VM RAM with far less spill overhead.

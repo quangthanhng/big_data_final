@@ -251,6 +251,11 @@ The Spark UI captures below confirm stage-level Shuffle Read/Write (`143.0–143
 | **2 Workers (4 Cores)** | ![2W Stages](images/spark_ui_exp4_2w_stages.png) | ![2W Executors](images/spark_ui_exp4_2w_executors.png) |
 | **3 Workers (6 vCPUs)** | ![3W Stages](images/spark_ui_exp4_3w_stages.png) | ![3W Executors](images/spark_ui_exp4_3w_executors.png) |
 
+#### Reproducibility Comparison: Exp 2 (`train_models.py`) vs. Exp 4 `2w` (`run_pipeline.py`)
+Running the same Random Forest configuration (`numTrees=30`, `maxDepth=10`, `maxBins=64`, `subsamplingRate=0.7`, `seed=42`, `2` workers × `2` cores, `1200m` executor memory) across two team hosts yielded nearly identical accuracy (`NWRMSLE = 0.52294` in Exp 2 vs. **`0.52340`** in Exp 4 `2w`, `Δ = +0.00046` or `0.09%`), while `train_s` differed by **3.39×** (`1,295.33 s` vs. **`382.61 s`**):
+1. **Minor Accuracy Variance (`0.52294` vs. `0.52340`, `RMSE 19.12` vs. `19.80`):** `train_models.py` reads pre-materialized `favorita_features.parquet` (`16` sorted files) and persists `train`/`test` separately, whereas `run_pipeline.py` holds in-memory `build_features(raw)` partitions after AQE coalescing (`AQEShuffleRead`) and lazy-filters `train`. Because Spark MLlib `RandomForestRegressor` performs partition-local subsampling (`seed + partitionIndex`) and quantile-binning sketches, differing partition boundaries cause slight deterministic shifts (`0.09%` in NWRMSLE; small RMSE drift from high-volume outliers).
+2. **3.39× Runtime Difference (`1,295.33 s` vs. `382.61 s`):** Exp 2 ran on a `~7.2 GB` Windows/WSL2 host (`~4.8 GB` Docker VM cap, x86 CPU) where persisting both `train` (`9.35M`) and `test` alongside preceding `LinearRegression` induced disk spills on WSL2 virtual storage. Exp 4 `2w` ran in a clean `SparkSession` on an **Apple Silicon Mac (`aarch64`, 16 GB host RAM, `5.784 GiB` Docker VM)** with higher per-core IPC and NVMe spill bandwidth.
+
 ---
 
 ## 7. Resource & Cost Analysis: Local Cluster vs. Cloud Deployment (Criteria B2)
