@@ -119,7 +119,7 @@
 *(Visual: `docs/images/chart2_model_tradeoff.svg`)*
 
 > **Speaker Notes (Tiến):**  
-> *"All metrics on this slide are directly measured from our Spark cluster. Random Forest cut NWRMSLE by 17% over baseline in 21.6 minutes. GBT gained only 0.45% more accuracy at 8.7× the runtime—over 3 hours—because GBT builds trees sequentially (~180 distributed passes with growing lineage and disk spill on 1.2 GB executors), whereas Random Forest builds all 30 trees in parallel."*
+> *"All metrics on this slide are directly measured from our Spark cluster. Random Forest cut NWRMSLE by 17% over baseline in 21.6 minutes. GBT gained only 0.45% more accuracy at 8.7× the runtime—over 3 hours—because GBT builds trees sequentially (~180 distributed passes with growing uncheckpointed RDD lineage on 1.2 GB executors), whereas Random Forest builds all 30 trees in parallel."*
 
 ---
 
@@ -224,6 +224,6 @@
 1. **Q: Why was 3 workers slower than 2 workers in Experiment 4 (`527.4 s` vs. `432.0 s`)?**  
    *Answer (Thiện):* Directly verified by `docker info`: our Docker Desktop VM has only `4` physical CPUs (`5.784 GiB` RAM). Two workers (`4` cores) saturate physical CPUs 1-to-1 and achieve our fastest time (`432.0 s`, `1.20×` speedup). Three workers (`6` virtual cores) oversubscribe the 4 physical CPUs, causing thread context-switching and 3-way bridge-network shuffle overhead. True linear horizontal scaling requires separate physical cluster nodes.
 2. **Q: Why did GBT take 3.1 hours while Random Forest took 21.6 minutes in Experiment 2?**  
-   *Answer (Tiến):* Directly measured in `experiment2_full.json`: RF builds all 30 trees in parallel per depth level. GBT is sequential—30 iterations × depth 6 requires ~180 sequential distributed passes, accumulating RDD lineage and spilling cache to disk on `1.2 GB` executors without checkpointing.
+   *Answer (Tiến):* Directly measured in `experiment2_full.json`: RF builds all 30 trees in parallel per depth level. GBT is sequential—30 iterations × depth 6 requires ~180 sequential distributed passes, accumulating uncheckpointed RDD lineage across ~180 passes on `1.2 GB` executors.
 3. **Q: Pandas ran 10M rows in 13.7 s — why do you still need Spark?**  
    *Answer (Thành):* We verified honestly in Exp 0 that Pandas finishes the already-filtered 10M subset in 13.7 s (`2.93 GB` RSS), but Spark was mandatory to scan and filter the **125.5M-row** raw dataset (`~35.6 GB` Peak RSS before FE, **`~51.6 GB` Peak RSS** post-FE + sort/shuffle in Pandas) and to train tree models inside `1.2 GB` memory-capped executors.
