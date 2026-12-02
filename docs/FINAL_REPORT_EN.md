@@ -160,16 +160,45 @@ To verify how accurately the 10-store subset represents the full Favorita networ
 
 ---
 
-## 4. System Architecture: Distributed Spark on Docker
+## 4. Architecture & Technology Choices
+
+### 4.1. End-to-End Batch Architecture (Scope Discipline)
+Our deployed system is a **distributed batch processing and ML pipeline** (`Spark SQL/Window ETL → Snappy Parquet → Spark MLlib`). Because the Favorita dataset comprises static historical daily POS tables (`2013–2017`) rather than live event streams, real-time messaging frameworks (**Apache Kafka**, **Spark Structured Streaming**, **Airflow**) are intentionally **excluded** from the implemented architecture (avoiding unnecessary infrastructure bloat) and reserved for **Section 8.3 (Future Architectural Roadmap)**.
+
+```mermaid
+flowchart LR
+    RAW["data/raw/*.csv (5.17 GB, 125.5M rows)"] --> ETL["Spark ETL: Filter 10 Stores + 6-Table Join"]
+    ETL --> PQ["Snappy Parquet (143.10 MiB subset)"]
+    PQ --> FE["Single-Shuffle RangeBetween FE (27 cols, 9.65M rows)"]
+    FE --> ML["Spark MLlib (RF / LR / GBT on log1p + weightCol)"]
+    subgraph INFRA["Docker Compose Cluster (1 Master + 1..3 Workers @ 1200m JVM + Driver 1g)"]
+        ETL
+        FE
+        ML
+    end
+```
+
+### 4.2. Technology Choices & Rejected Alternatives
+
+Every layer of the stack was selected against the specific bottlenecks of sparse grocery POS forecasting and bounded host memory, explicitly rejecting alternatives that failed accuracy, scalability, or reproducibility criteria:
+
+| Layer | Chosen Technology | Problem-Specific Justification | Alternatives Considered & Rejected |
+| :--- | :--- | :--- | :--- |
+| **Compute Engine** | **Apache Spark 3.5.0** (`DataFrame` / `Window`) | Scans & joins `125.5M` raw rows across 6 tables (`5.17 GB` CSV); Catalyst plans 5 sparse calendar-day lags/rolling metrics in **1 hash shuffle** (`Window.rangeBetween`, `143.0 MiB` shuffle) inside **`1.2 GB`** executors with disk spill. | **Pandas/Polars:** Completes 10M subset (`2.93 GiB` RSS), but hits OOM at `125.5M` post-FE (`~52–63 GiB`) and cannot scale horizontally. **Dask/Ray:** Lacks Catalyst whole-stage codegen, broadcast-join optimization, and unified JVM MLlib tree passes. **Hive/MapReduce:** Materializes intermediate splits to disk on every join/iteration. |
+| **Cluster Packaging** | **Docker Compose** (`1` Master, `1..3` Workers, Jupyter) | Enforces strict node-level container limits (`2c / 3G`, `1200m` JVM heap), models real cross-container shuffle over bridge networking (`Exp 4`), and ensures host portability (WSL2 & Apple Silicon) with **0 Python UDFs**. | **Spark `local[*]`:** Masks network/serialization overhead and prevents testing multi-worker scaling (`1w` vs `2w` vs `3w`). **Kubernetes / YARN HA:** Excessive control-plane operational complexity for single-host cluster benchmarking (cloud scaling is addressed via Dataproc in Section 7). |
+| **Storage Format** | **Apache Parquet (Snappy)** | Columnar storage prunes unused features among `17 → 27` columns and pushes down date predicates (`2016–2017`, `2017-08` split), cutting disk size by **84.68%** (`933.85 → 143.10 MiB`) and speeding filtered queries **28.57×** (`Exp 1`). | **Raw CSV:** Requires slow text parsing (`16.22 s` vs `1.09 s`) and takes `6.53×` more disk space. **Avro:** Row-oriented, poor analytical column pruning. **ORC:** Less universal PyArrow/Pandas interoperability than Parquet outside Hive-centric stacks. |
+| **ML Framework** | **Spark MLlib** (`log1p` + `weightCol`) | Trains directly on partitioned DataFrames without `toPandas()` driver OOM; training MSE on `label = log1p(unit_sales)` with `weightCol = 1.25` (perishables) maps mathematically to **NWRMSLE**. | **scikit-learn:** Single-node RAM limit; cannot hold replicated `float64` design matrices for `9.35M+` rows inside `4.8–5.8 GiB` hosts or scale to `125M`. **XGBoost4J / SynapseML:** Extra native JNI dependencies risk `aarch64`/x86 portability issues across team machines. |
+| **3 Evaluated Models** | **Ridge LR, Random Forest, GBT** *(vs. `rolling_mean_7`)* | Spans linear, parallel-bagged, and sequential-boosted bias–variance regimes (`Exp 2`): **Random Forest (`30 trees, depth=10`)** trains all trees in parallel (`21.6 min` Exp 2 / `7.2 min` Exp 4 `2w`, **NWRMSLE `0.5229`**) cleanly beating Ridge LR (`0.5481`, misses non-linear promo/payday rules). | **GBT (`30 iter, depth=6`):** Rejected for production & Exp 3–4 scaling because `+0.45%` accuracy gain (`0.5206`) costs **8.7× longer (`3.1 h`)** across `~180` sequential tree passes and growing RDD lineage. **Deep Learning (LSTM):** Over-parameterized for sparse 1.5-year SKU series dominated by window aggregates (`97.3%` RF importance). |
+
+### 4.3. Deployment Topology & Live Verification (`[MEASURED]` Dec 1, 2026)
 
 Configured in [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml):
 - **Spark Master (`apache/spark:3.5.0-python3`):** RPC on port `7077`, Web UI on `8080`.
-- **Spark Workers (1 to 3 nodes):** Container resource limits of `2.0 CPUs` and `3G` RAM (`deploy.resources.limits`), with active JVM executors tuned to `1200m` (`1.2 GB`) on our 7.2 GB host.
-- **JupyterLab Driver (`jupyter/pyspark-notebook`):** Connects to `spark://spark-master:7077`, exposes Spark driver UI on `4040`.
-- **Shared Bind Volumes (`./data`, `./src`):** Synchronized with `spark.hadoop.fs.permissions.umask-mode=000` in [`src/ml_experiments/common.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/common.py) to prevent cross-container UID permission errors, and strictly avoiding Python UDFs so all execution remains inside the JVM.
+- **Spark Workers (`1` to `3` nodes):** Container resource limits of `2.0 CPUs` and `3G` RAM (`deploy.resources.limits`), with active JVM executors tuned to **`1200m` (`1.2 GB`)** to fit host RAM.
+- **JupyterLab Driver (`jupyter/pyspark-notebook`):** `--driver-memory 1g`, connects to `spark://spark-master:7077`, exposes Spark driver UI on `4040`.
+- **Shared Bind Volumes (`./data`, `./src`):** Synchronized with `spark.hadoop.fs.permissions.umask-mode=000` in [`src/ml_experiments/common.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/common.py) to prevent cross-container UID permission errors.
 
-### Live Cluster Verification Evidence (`[MEASURED]` Dec 1, 2026)
-Running `Verify_3Workers_SubsetCount` across the 3-worker cluster verified `data/processed/favorita_full_subset.parquet` at **`10,075,199` rows** (`144 MB` on disk). As shown in the Spark Master and Executors UIs below, each worker container is registered with `3.0 GiB` configured capacity (`9.0 GiB` cluster total) while active JVM executors run at **`1200.0 MiB` (`1.2 GB`)** (`540 MiB` Spark Storage Memory, `2` cores per executor) to fit safely within host memory constraints.
+Running `Verify_3Workers_SubsetCount` across the 3-worker cluster verified `data/processed/favorita_full_subset.parquet` at **`10,075,199` rows** (`144 MB` total directory on disk). As shown in the Spark Master and Executors UIs below, each worker container is registered with `3.0 GiB` configured capacity (`9.0 GiB` cluster total) while active JVM executors run at **`1200.0 MiB` (`1.2 GB`)** (`540 MiB` Spark Storage Memory, `2` cores per executor):
 
 ![Spark UI Executors Tab (3 Active Workers + Driver, 1200 MiB Executor Heap)](images/screenshots/spark_ui_executors.jpg)
 
@@ -374,7 +403,7 @@ Rather than asserting ungrounded savings, we define an explicit parameter-driven
 
 ## 9. Conclusion
 
-We designed, deployed, and empirically benchmarked an end-to-end distributed retail demand forecasting pipeline on **Apache Spark 3.5.0** and **Docker**. All five experiments (**Exp 0** Pandas scaling on 1%–100% subset, **Exp 1** CSV vs. Parquet storage/I/O, **Exp 2** model accuracy/cost trade-off, **Exp 3** 2M–10M data scalability, and **Exp 4** 1–3 worker resource scaling) are backed by **`[MEASURED]`** logs in `src/ml_experiments/results/`. Key findings include **84.68% storage savings** and **14.88×–28.57× query speedup** with Snappy Parquet, **Random Forest** (**NWRMSLE = 0.5229**, **21.6 min**) as the optimal MLlib trade-off over GBT (**3.1 h**), sub-linear **$O(N)$ data scaling** (`4.38×` time for `5.06×` rows), and the empirical proof that single-host container scaling peaks at **2 workers (`1.20×`)** when matching physical VM CPUs. Together with transparently labeled **`[ESTIMATED]`** projections for 125.5M Pandas OOM (>51 GB RSS) and Cloud Dataproc costs (~$81.30/month), the project offers a reproducible blueprint for enterprise grocery forecasting.
+We designed, deployed, and empirically benchmarked an end-to-end distributed retail demand forecasting pipeline on **Apache Spark 3.5.0** and **Docker**. All five experiments (**Exp 0** Pandas scaling on 1%–100% subset + live post-FE footprint, **Exp 1** CSV vs. Parquet storage/I/O, **Exp 2** model accuracy/cost trade-off, **Exp 3** 2M–10M data scalability, and **Exp 4** 1–3 worker resource scaling) are backed by **`[MEASURED]`** logs in `src/ml_experiments/results/`. Key findings include **84.68% storage savings** and **14.88×–28.57× query speedup** with Snappy Parquet, **Random Forest** (**NWRMSLE = 0.5229**, **21.6 min** Exp 2 / **7.20 min** Exp 4 `2w`) as the optimal MLlib trade-off over GBT (**3.1 h**), sub-linear **$O(N)$ data scaling** (`4.38×` time for `5.06×` rows), and the empirical proof that single-host container scaling peaks at **2 workers (`1.20×`)** when matching physical VM CPUs. Together with transparently labeled **`[ESTIMATED]`** projections for 125.5M Pandas OOM (>51.6 GiB Peak RSS) and Cloud Dataproc costs (`$24.99–$91.93/month` for ephemeral daily batches vs. `$3,258.30/month` 24×7), the project offers a reproducible blueprint for enterprise grocery forecasting.
 
 ---
 
@@ -384,4 +413,4 @@ We designed, deployed, and empirically benchmarked an end-to-end distributed ret
 3. Meng, X., et al. "MLlib: Machine Learning in Apache Spark." *JMLR*, 2016.
 4. Armbrust, M., et al. "Spark SQL: Relational Data Processing in Spark." *ACM SIGMOD*, 2015.
 5. Syntetos, A. A., et al. "Supply Chain Forecasting: Best Practices & Benchmarking." *Int. J. Production Economics*, 2016.
-6. Google Cloud Platform. "Cloud Dataproc & Compute Engine Pricing." *Google Cloud Documentation*, Nov 2026.
+6. Google Cloud Platform. "Cloud Dataproc Pricing (`$0.010/vCPU-hr`), Compute Engine VM Pricing (`n2-standard-4/8`), Persistent Disk (`pd-balanced`), and Cloud Storage Pricing (`us-central1`)." *Google Cloud Documentation*, accessed December 2, 2026.
