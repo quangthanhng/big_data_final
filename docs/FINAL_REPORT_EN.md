@@ -18,12 +18,12 @@ In strict compliance with course evaluation guidelines, every numerical figure i
   - **EDA & 5V Counts** ([`src/etl/01_eda.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/01_eda.ipynb)): 125,497,040 `train.csv` rows, 54 stores, 4,100 items, 7,795 negative sales, 21,657,651 null `onpromotion` rows, 43 null oil days.
   - **ETL Subset Filtering & Join** ([`src/etl/02_subset_and_join.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/02_subset_and_join.ipynb)): 10,075,199 rows (`favorita_full_subset.parquet`).
   - **Feature Engineering Output** ([`src/ml_experiments/results/EXPERIMENT2.md`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/EXPERIMENT2.md)): 9,653,492 feature rows (9,354,342 train / 299,150 test).
+  - **Experiment 0 Subset Profiling** ([`src/etl/experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv)): Real Pandas memory & timing across 1%–100% of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows; 100% takes `3,552.6 MB` DF RAM / `2,925.1 MB` Peak RSS in `13.72 s`).
+  - **Experiment 1 Storage & Query Benchmark** ([`src/ml_experiments/results/experiment1_storage_benchmark.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment1_storage_benchmark.json)): Uncompressed CSV (`933.85 MB`) vs. Snappy Parquet (`143.10 MB`, ↓ **84.68%**), Query A full scan (`16.22 s` vs. `1.09 s` median, **14.88×** speedup), and Query B filtered scan (`13.14 s` vs. `0.46 s` median, **28.57×** speedup) across 3 workers (`1200m` executors).
   - **Experiment 2 Model Benchmarks** ([`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json)): Parquet feature load/cache time (`74.04 s`), training/prediction times, NWRMSLE, RMSLE, RMSE, MAE, and feature importances for Baseline, Ridge Linear Regression, Random Forest, and GBT on 2 workers × 2 cores (`1200m` executor memory).
-- **`[ESTIMATED]`**: Analytical projections, theoretical scaling models, and cloud/business models where live execution has not yet been completed on the cluster due to hardware/time constraints:
-  - **Experiment 0** (Pandas single-node scaling profile & 125.5M extrapolation)
-  - **Experiment 1** (CSV vs. Parquet footprint & scan comparison; `74.0 s` Parquet read is anchored on `[MEASURED]` Exp 2 `load_and_cache`)
-  - **Experiment 3** (Data scalability 2M / 5M / 10M end-to-end breakdown; 10M RF train/eval/accuracy anchored on `[MEASURED]` Exp 2)
-  - **Experiment 4** (Horizontal scaling 1 / 2 / 3 workers via Amdahl's Law; 2W anchored on `[MEASURED]` Exp 2)
+  - **Experiment 3 & 4 End-to-End Scalability Benchmarks** ([`src/ml_experiments/results/pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv)): Live multi-scale (`2M`/`5M`/`10M` on 2 workers) and multi-worker (`1`/`2`/`3` workers on full 10.07M subset) Random Forest pipeline runs executed on macOS Docker Desktop (`4` VM CPUs, `5.784 GiB` VM RAM, `1200m` executors).
+- **`[ESTIMATED]`**: Analytical projections and economic models not directly executed at cloud/full-125M scale:
+  - **Experiment 0 Extrapolation** (125.5M joined rows and 125.5M post-FE + sort/shuffle projection)
   - **Section 7 & Section 8.1** (Cloud Dataproc cost extrapolation and supply chain financial model)
 
 ### 2. AI Usage Declaration
@@ -48,9 +48,9 @@ In this project, we architect, implement, and evaluate an end-to-end distributed
 
 **Summary of Results (Measured vs. Estimated):**
 1. **Model Selection Trade-off (`[MEASURED]` — Exp 2):** Random Forest is the production sweet-spot on 9.35M train / 299k test rows (**NWRMSLE = 0.5229**, **21.6 min** training time). GBT lowers error by only **0.45%** (**0.5206**) while costing **8.7× longer** (**186.8 min / 3.1 h**) due to sequential tree passes and RDD lineage/disk spill overhead.
-2. **Big Data Justification (`[ESTIMATED]` — Exp 0):** Analytical memory profiling shows single-node Pandas (~115 bytes/row raw, ~3.2× working overhead) can hold the 10M subset in ~1.2 GB raw (~3.7 GB working), but hits **~13.7 GB raw / >43.8 GB peak RAM** at 125.5M rows—exceeding typical 16 GB single-node machines.
-3. **Columnar Storage (`[ESTIMATED]` — Exp 1):** Parquet (Snappy) is projected to cut disk usage by **~72.9%** (~1,420 MB CSV → ~385 MB Parquet) and speed up read I/O by **~4.0×** (~298.5 s → 74.0 s `[MEASURED]` Exp 2 anchor).
-4. **Scalability Projections (`[ESTIMATED]` — Exp 3 & 4):** Grounded in Exp 2's 2-worker Random Forest run, pipeline runtime is projected to scale near-linearly ($O(N)$) from 2M to 10M rows and achieve **~1.90×** (2 workers) and **~2.70×** (3 workers) speedup under Amdahl's Law ($s \approx 5\%$).
+2. **Big Data Justification (`[MEASURED]` 1%–100% Subset + `[ESTIMATED]` 125.5M — Exp 0):** Single-node Pandas **succeeds** on the 10.07M-row subset (`2,925.1 MB` Peak RSS / `3,552.6 MB` DF RAM, `13.72 s` for Parquet load + GroupBy + 1 rolling sort), confirming that a 10M subset fits on a single laptop. However, extrapolating linearly to the full **125.5M** dataset (`12.46×`) requires **~36.4 GB Peak RSS** (`~44.3 GB` DF RAM) before feature engineering, and **~52.8 GB Peak RSS** (`~64.2 GB` DF RAM) after adding lag/rolling/calendar features and sort buffers—causing OOM crashes on 16–32 GB machines.
+3. **Columnar Storage (`[MEASURED]` — Exp 1):** Parquet (Snappy) cuts data disk footprint by **84.68%** (`933.85 MB` CSV → `143.10 MB` Parquet, **6.53× smaller**) and delivers **14.88×** median speedup on full-scan GroupBy (`16.22 s` → `1.09 s`) and **28.57×** median speedup on date-filtered GroupBy (`13.14 s` → `0.46 s`).
+4. **Data & Resource Scalability (`[MEASURED]` — Exp 3 & 4):** On 2 workers (4 cores), pipeline runtime scales sub-linearly at **4.38×** for **5.06×** more feature rows (`98.90 s` at 1.90M → `433.41 s` at 9.59M). Scaling workers on a single 4-CPU Docker VM reaches an optimal peak at **2 workers (`432.02 s`, `1.20×` speedup)** vs. 1 worker (`519.51 s`), while 3 workers (`6` virtual cores oversubscribing `4` physical VM CPUs) degrades to **`527.42 s` (`0.985×`)** due to CPU contention and 3-way bridge shuffle overhead.
 
 ---
 
@@ -82,24 +82,29 @@ graph TD
 
 ---
 
-## 2. Experiment 0: Big Data Justification & Single-Node Limitations (`[ESTIMATED]`, Criteria A1)
+## 2. Experiment 0: Big Data Justification & Single-Node Limitations (`[MEASURED]` + `[ESTIMATED]`, Criteria A1)
 
-To evaluate whether Apache Spark is strictly necessary, [`src/etl/experiment0_bigdata_justification.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment0_bigdata_justification.py) models single-node Pandas memory and latency across dataset scales. Because the Parquet data directory is not mounted on the local evaluation laptop, all rows below are **analytical estimates (`[ESTIMATED]`)** calibrated at ~115 bytes/row raw in-memory footprint with ~3.2× peak working overhead for joins, sorting, and rolling windows.
+To evaluate objectively when Apache Spark becomes strictly necessary, we executed [`src/etl/experiment0_bigdata_justification.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment0_bigdata_justification.py) in isolated subprocesses across 1% to 100% of `favorita_full_subset.parquet` (10,075,199 rows). Each run measured DataFrame deep memory (`df.memory_usage(deep=True)`), process Peak OS RSS (`resource.getrusage`), Parquet read latency, GroupBy latency, and single-column `sort_values` + `rolling(7)` latency. Results are saved in [`src/ml_experiments/results/experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv).
 
-### 2.1. Projected Single-Node Pandas Scaling Profile
+### 2.1. Measured Single-Node Pandas Scaling & Full-Dataset Extrapolation
 
-| Dataset Scale | Row Count | Est. Raw RAM | Est. Load Time | Est. GroupBy Time | Est. Peak Window RAM | Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Dev Sample (~1%)** | 100,000 | ~11.0 MB | ~0.85 s | ~0.32 s | ~35 MB | **`[ESTIMATED]`** |
-| **5% Sample** | 500,000 | ~54.8 MB | ~4.25 s | ~1.60 s | ~175 MB | **`[ESTIMATED]`** |
-| **10% Sample** | 1,000,000 | ~109.7 MB | ~8.50 s | ~3.20 s | ~351 MB | **`[ESTIMATED]`** |
-| **50% Sample** | 5,000,000 | ~548.4 MB | ~42.50 s | ~16.00 s | ~1.75 GB | **`[ESTIMATED]`** |
-| **10-Store Subset (100%)** | 10,075,199 `[M]` | ~1,105.0 MB (~1.1 GB) | ~85.64 s | ~32.24 s | ~3.5 GB | **`[ESTIMATED]`** |
-| **Full Favorita Dataset** | **125,497,040** `[M]` | **~13.4 GB (Raw DF)** | **~1,067 s (~17.8 min)** | **~402 s (~6.7 min)** | **> 43.0 GB (OOM Crash)** | **`[ESTIMATED]`** |
+| Dataset Scale | Row Count | DF Deep RAM (MB) | Peak OS RSS (MB) | Load (s) | GroupBy (s) | Sort+Rolling (s) | Total (s) | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1% Subset** | 100,751 | 36.9 MB | 360.1 MB | 0.25 s | 0.01 s | 0.56 s | 0.81 s | **`[MEASURED]`** |
+| **5% Subset** | 503,759 | 179.0 MB | 418.1 MB | 0.38 s | 0.02 s | 1.52 s | 1.92 s | **`[MEASURED]`** |
+| **10% Subset** | 1,007,519 | 355.3 MB | 588.3 MB | 0.19 s | 0.02 s | 1.65 s | 1.86 s | **`[MEASURED]`** |
+| **25% Subset** | 2,518,799 | 886.9 MB | 907.9 MB | 0.58 s | 0.04 s | 2.49 s | 3.11 s | **`[MEASURED]`** |
+| **50% Subset** | 5,037,599 | 1,776.3 MB | 1,485.6 MB | 0.67 s | 0.23 s | 4.51 s | 5.41 s | **`[MEASURED]`** |
+| **100% Subset** | **10,075,199** | **3,552.6 MB** | **2,925.1 MB** | **1.70 s** | **0.19 s** | **11.84 s** | **13.72 s** | **`[MEASURED]`** |
+| **Full 125.5M (Joined)** | 125,497,040 | ~44,251.3 MB (~43.2 GB) | ~36,435.2 MB (~35.6 GB) | ~21.18 s | ~2.37 s | ~147.48 s | ~171.02 s | **`[ESTIMATED]`** |
+| **Full 125.5M + FE + Sort** | ~120,250,000 | **~64,164.4 MB (~62.7 GB)** | **~52,831.0 MB (~51.6 GB)** | ~21.18 s | ~3.43 s | ~213.85 s | ~247.98 s | **`[ESTIMATED]`** |
 
-### 2.2. Why Apache Spark Is Mandatory
-1. **Full 125.5M Ingestion & Filtering:** While a 16 GB laptop can hold the *already filtered* 10M-row subset in Pandas (~1.1 GB raw, ~3.5 GB working), it cannot load, join, and window-process the **125.5M-row** raw `train.csv` (~13.4 GB raw, **>43 GB peak RAM**) without crashing. Spark processed the full 125.5M rows during EDA and ETL lazily across partitions.
-2. **Post-Feature Engineering Memory Pressure:** Even on the 10M subset, our Docker test host has only **~7.2 GB usable RAM** (`1.2 GB` per Spark executor). Spark's distributed partitioning and disk-spill support allowed GBT/RF training on 9.35M rows where single-process in-memory scikit-learn/Pandas pipelines exhaust host RAM.
+### 2.2. Honest Conclusion: Why Spark Is Still Essential
+1. **Transparency on the 10M Subset:** On the already-filtered 10.07M-row subset, single-node Pandas **completes cleanly** (`2.93 GB` Peak OS RSS, `3.55 GB` DF deep usage, `13.72 s` for load + 1 rolling window). Thus, we do *not* claim the 10M subset alone breaks a 16 GB machine in Pandas.
+2. **Why 125.5M + Feature Engineering + Shuffle Requires Spark:**
+   - **Full Raw Dataset (`125.5M` rows):** Spark is mandatory in Step 1 (`01_eda.ipynb`, `02_subset_and_join.py`) because scaling our measured 100% Pandas footprint by $125.5\text{M} / 10.075\text{M} = 12.46\times$ yields **~43.2 GB DF memory / ~35.6 GB Peak RSS** just for the joined table—exceeding standard 16–32 GB single-node workstations.
+   - **Post-Feature Engineering + Sort/Shuffle Expansion:** Adding 10+ engineered columns (`lag_7/14/28`, `rolling_mean_7/28`, calendar & payday flags, categorical indices, `log1p` target, sample weights; ~1.45× DataFrame width) and sorting/shuffling by `(store_nbr, item_nbr, day_idx)` drives projected single-node memory to **~62.7 GB DF / ~51.6 GB Peak RSS**, guaranteeing an OOM crash on commodity single-node hardware.
+   - **Strict Executor Memory Discipline:** Even on the 10M subset, our test host (~7.2 GB usable RAM in Exp 2; ~5.78 GiB Docker VM) could not safely sustain multi-copy Pandas/scikit-learn pipelines alongside OS services, whereas Spark executed all Feature Engineering and MLlib training inside `1.2 GB` executors via hash partitioning and disk spill.
 
 ---
 
@@ -158,16 +163,21 @@ Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *tr
 
 ## 6. Experimental Results & Analytical Projections
 
-### 6.1. Experiment 1: Storage Footprint & Read I/O (`[ESTIMATED]` — Pending Live Run)
+### 6.1. Experiment 1: Storage Footprint & Query Latency (`[MEASURED]`)
 
-We prepared [`src/etl/experiment1_storage_benchmark.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment1_storage_benchmark.py) to compare uncompressed CSV vs. Snappy-compressed Parquet across disk footprint, full-scan GroupBy, and date-filtered Predicate Pushdown (3 iterations per query). Because this script has not yet been executed on the cluster, the comparison below is **`[ESTIMATED]`** (with the 74.0 s Parquet read anchored on `[MEASURED]` Exp 2's `load_and_cache` timing of `74.04 s` for `favorita_features.parquet`).
+We executed [`src/etl/experiment1_storage_benchmark.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment1_storage_benchmark.py) live on the 3-worker Spark cluster (`1200m` executor memory, 2 cores/executor, 10,075,199 verified rows). Uncompressed CSV (`favorita_full_subset.csv`, materialized in `43.71 s`) was compared against Snappy-compressed Parquet (`favorita_full_subset.parquet`). Each query ran 3 times with `spark.catalog.clearCache()` between runs; results are saved in [`src/ml_experiments/results/experiment1_storage_benchmark.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment1_storage_benchmark.json).
 
-![Experiment 1: Storage Footprint & Read I/O [ESTIMATED]](images/chart1_storage_io.svg)
+![Experiment 1: Storage Footprint & Query Latency [MEASURED]](images/chart1_storage_io.svg)
 
-| Storage Format | Est. Disk Footprint | Est. Compression | Est. Read & Scan Time (s) | Est. Speedup | Status |
+| Storage Format | Data Size (Total Dir) | Compression | Query A Full Scan (`min` / `median`) | Query B Filtered (`min` / `median`) | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Raw Uncompressed CSV** | ~1,420 MB | 1.00× (Baseline) | ~298.5 s | 1.00× | **`[ESTIMATED]`** |
-| **Parquet (Snappy)** | **~385 MB** | **~0.27× (↓ 72.9%)** | **74.0 s*** | **~4.03×** | **`[ESTIMATED]`** *(*Exp 2 anchor)* |
+| **Uncompressed CSV** | `933.85 MB` (`941.15 MB`) | 1.00× (Baseline) | `14.60 s` / **`16.22 s`** | `11.57 s` / **`13.14 s`** | **`[MEASURED]`** |
+| **Parquet (Snappy)** | **`143.10 MB`** (`144.22 MB`) | **0.153× (↓ 84.68%)** | `0.99 s` / **`1.09 s` (14.88×)** | `0.41 s` / **`0.46 s` (28.57×)** | **`[MEASURED]`** |
+
+**Measured Insights:**
+- **Disk Footprint:** Parquet reduces on-disk storage by **84.68%** (**6.53× smaller** than CSV) via columnar dictionary/RLE encoding + Snappy compression.
+- **Query A (Full Scan + GroupBy `store_nbr, family`, 316 groups):** Parquet runs **14.88× faster** (`1.09 s` vs. `16.22 s` median; raw runs `[1.35, 0.99, 1.09]` vs. `[16.22, 14.60, 24.22]`), avoiding CSV text parsing and `inferSchema` double-pass overhead while pruning unused columns.
+- **Query B (Filtered Scan `date >= '2017-01-01'` + GroupBy `store_nbr`, 10 groups):** Parquet reaches **28.57× speedup** (`0.46 s` vs. `13.14 s` median; raw runs `[1.01, 0.41, 0.46]` vs. `[16.75, 11.57, 13.14]`) thanks to Parquet row-group min/max **predicate pushdown** and column pruning.
 
 ---
 
@@ -194,45 +204,54 @@ All results below are **directly measured empirical outputs** from [`src/ml_expe
 
 ---
 
-### 6.3. Experiment 3: Data Scalability Projection (`[ESTIMATED]` — Pending Live Run)
+### 6.3. Experiment 3: Data Scalability Benchmark (`[MEASURED]`)
 
-[`src/ml_experiments/run_pipeline.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/run_pipeline.py) and [`scripts/run_experiments_3_and_4.sh`](file:///Users/thienngocpham/Documents/Study/big_data_final/scripts/run_experiments_3_and_4.sh) are ready to benchmark 2M, 5M, and 10M series-preserving subsets on 2 workers. Pending live execution on the cluster, the table below presents **`[ESTIMATED]`** projections anchored on Exp 2's **`[MEASURED]`** 10M Random Forest timings (`74.04 s` load, `1,295.33 s` train, `13.49 s` eval, `0.5229` NWRMSLE):
+We executed [`src/ml_experiments/run_pipeline.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/run_pipeline.py) sequentially via [`scripts/run_experiments_3_and_4.sh`](file:///Users/thienngocpham/Documents/Study/big_data_final/scripts/run_experiments_3_and_4.sh) across 2M, 5M, and 10M target rows on a fixed **2-worker** cluster (4 cores, `1200m` executor memory, 16 shuffle partitions). All logs are recorded in [`src/ml_experiments/results/pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv):
 
-![Experiment 3: Data Scalability Projection [ESTIMATED]](images/chart3_data_scalability.svg)
+![Experiment 3: Data Scalability & Stage Breakdown [MEASURED]](images/chart3_data_scalability.svg)
 
-| Target Rows | Feature Rows | Read I/O (s) | Feature Eng (s) | RF Train (s) | Eval (s) | Est. Total (s) | Est. Shuffle | NWRMSLE | Status |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **2,000,000** | ~1,916,320 | ~15.2 s | ~39.4 s | ~272.5 s | ~3.1 s | **~330.3 s (5.5 min)** | ~118.4 MB | ~0.5362 | **`[ESTIMATED]`** |
-| **5,000,000** | ~4,790,185 | ~37.8 s | ~94.6 s | ~664.2 s | ~7.0 s | **~803.7 s (13.4 min)** | ~295.2 MB | ~0.5284 | **`[ESTIMATED]`** |
-| **10,000,000** | **9,653,492** `[M]` | **74.0 s** `[M]`* | ~185.2 s | **1,295.3 s** `[M]` | **13.5 s** `[M]` | **~1,568.1 s (26.1 min)** | ~590.1 MB | **0.5229** `[M]` | **`[ESTIMATED]`** *(Hybrid)* |
+| Run Label | Feature Rows | Read (s) | Feature Eng (s) | RF Train (s) | Eval (s) | Total Time (s) | NWRMSLE | RMSE | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp3_2M` | 1,895,171 | 4.06 s | 17.63 s | 73.76 s | 3.20 s | **98.90 s** (1.65 min) | 0.52162 | 21.09 | **`[MEASURED]`** |
+| `exp3_5M` | 4,776,835 | 3.30 s | 23.91 s | 191.39 s | 2.72 s | **221.49 s** (3.69 min) | 0.52520 | 20.50 | **`[MEASURED]`** |
+| `exp3_10M` | 9,590,861 | 3.27 s | 32.26 s | 391.45 s | 6.22 s | **433.41 s** (7.22 min) | **0.52337** | **19.72** | **`[MEASURED]`** |
 
-*Note: Items marked `[M]` in the 10M row are `[MEASURED]` from `experiment2_full.json`; all 2M/5M rows, Feature Eng times, shuffle estimates, and end-to-end totals are `[ESTIMATED]`.*
+#### Measured System Insights:
+- **Sub-linear / Near-Linear Scalability ($O(N)$):** Increasing feature rows by **5.06×** (1.90M → 9.59M) increased total runtime by only **4.38×** (`98.90 s` → `433.41 s`).
+- **Stage Breakdown:** Random Forest training accounts for **74.6% → 90.3%** of total runtime (`73.76 s` → `391.45 s`), whereas Single-Shuffle Window Feature Engineering grew only **1.83×** (`17.63 s` → `32.26 s`) and Parquet reads stayed flat (`3.27–4.06 s`).
+- **RMSE Convergence:** Larger multi-store training series lowered unit RMSE consistently (`21.09` → `20.50` → `19.72`).
 
 ---
 
-### 6.4. Experiment 4: Horizontal Resource Scaling Projection (`[ESTIMATED]` — Pending Live Run)
+### 6.4. Experiment 4: Horizontal Resource Scaling on Single Host (`[MEASURED]`)
 
-We project horizontal scaling for the 10M-row Random Forest pipeline across 1, 2, and 3 workers using Amdahl's Law ($\text{Speedup}(p) = \frac{1}{s + (1-s)/p}$, assuming serial/coordination overhead $s \approx 5\%$ plus Docker bridge shuffle contention at 3 workers), anchored on Exp 2's 2-worker setup:
+We ran the full 10,075,199-row subset (`9,653,492` feature rows) across 1, 2, and 3 Docker workers (`2`, `4`, and `6` virtual executor cores; `1200m` per executor) on the 4-CPU (`5.784 GiB` RAM) Docker Desktop VM:
 
-![Experiment 4: Horizontal Scaling Projection [ESTIMATED]](images/chart4_resource_scaling.svg)
+![Experiment 4: Horizontal Scaling on Single Docker Host [MEASURED]](images/chart4_resource_scaling.svg)
 
-| Cluster Setup | Total Cores | Aggregate Executor RAM | Est. Total Time (s) | Est. Total (min) | Est. Speedup | Ideal Speedup | Est. Efficiency | Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1 Worker** | 2 cores | 1.2 GB | **~2,987.1 s** | ~49.8 min | **1.00×** | 1.00× | 100.0% | **`[ESTIMATED]`** |
-| **2 Workers** | 4 cores | 2.4 GB | **~1,568.1 s** | ~26.1 min | **~1.90×** | 2.00× | ~95.2% | **`[ESTIMATED]`** *(Anchored on Exp 2)* |
-| **3 Workers** | 6 cores | 3.6 GB | **~1,108.0 s** | ~18.5 min | **~2.70×** | 3.00× | ~89.9% | **`[ESTIMATED]`** |
+| Run Label | Workers (Cores) | Exec RAM | Read (s) | FE (s) | RF Train (s) | Eval (s) | Total Time (s) | Speedup | Parallel Eff. | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp4_1w` | 1 (`2` cores) | 1.2 GB | 2.58 s | 54.91 s | 455.84 s | 5.89 s | **519.51 s** (8.66 min) | **1.00×** | 100.0% | **`[MEASURED]`** |
+| `exp4_2w` | 2 (`4` cores) | 2.4 GB | 3.06 s | 42.09 s | 382.61 s | 4.13 s | **432.02 s** (7.20 min) | **1.20×** ★ | **60.1%** | **`[MEASURED]`** |
+| `exp4_3w` | 3 (`6` vCPUs) | 3.6 GB | 3.24 s | 44.27 s | 470.52 s | 9.17 s | **527.42 s** (8.79 min) | **0.985×** | 32.8% | **`[MEASURED]`** |
+
+#### Measured Architectural Analysis (Why 2 Workers Beat 3 Workers Locally):
+1. **Optimal Match at 2 Workers (`1.20×` Speedup):** Matching 2 workers (`4` cores) to the Docker VM's **4 physical host CPUs** reduced Window FE by **23.3%** (`54.91 s` → `42.09 s`) and RF training by **16.1%** (`455.84 s` → `382.61 s`). Speedup is `1.20×` (rather than ideal `2.0×`) because 1 worker already avoids cross-container shuffle overhead while utilizing half the VM's physical cores.
+2. **CPU Oversubscription & Bridge Contention at 3 Workers (`0.985×`):** Deploying 3 workers (`6` executor threads + Master + Driver) onto **4 physical host CPUs** and `5.784 GiB` RAM causes CPU context-switching, 3-way all-to-all bridge shuffle overhead, and tighter GC headroom—slowing RF training back to `470.52 s` (`527.42 s` total).
+3. **Key Big Data Lesson:** Scaling containers on a *single physical machine* hits negative returns once virtual cores exceed physical cores (`6 > 4`); achieving near-linear horizontal speedups requires separate physical cluster nodes.
 
 ---
 
 ## 7. Resource & Cost Analysis: Local Cluster vs. Cloud Deployment (Criteria B2)
 
-We evaluate production provisioning costs on **Google Cloud Dataproc** relative to our measured local Docker setup:
+We evaluate production provisioning costs on **Google Cloud Dataproc** relative to our measured local Docker runs:
 
 | Architecture / Workload | Node Configuration | Total vCPUs | Memory | Runtime (RF Pipeline) | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Docker Local (10M Subset)** | 1 Master + 2 Workers (`2c / 1.2GB` exec) | 4 cores | 2.4 GB (JVM) | **21.6 min** (RF train only) | **`[MEASURED]`** *(Exp 2)* |
-| **Docker Local (10M, 3 Workers)** | 1 Master + 3 Workers (`2c / 1.2GB` exec) | 6 cores | 3.6 GB (JVM) | ~18.5 min (full pipeline) | **`[ESTIMATED]`** |
-| **Cloud Dataproc (10M Subset)** | 1 Master + 2 Workers (`n2-standard-4`) | 12 vCPUs | 48 GB | ~9.2 min | **`[ESTIMATED]`** |
+| **Docker Local (10M, Exp 2 Host)** | 1 Master + 2 Workers (`2c / 1.2GB` exec) | 4 cores | 2.4 GB (JVM) | **21.6 min** (RF train only) | **`[MEASURED]`** *(Exp 2)* |
+| **Docker Local (10M, Apple Silicon)** | 1 Master + 2 Workers (`2c / 1.2GB` exec) | 4 cores | 2.4 GB (JVM) | **7.20 min** (end-to-end) | **`[MEASURED]`** *(Exp 4 `2w`)* |
+| **Docker Local (10M, 3 Workers)** | 1 Master + 3 Workers (`2c / 1.2GB` exec) | 6 vCPUs (4 phys) | 3.6 GB (JVM) | **8.79 min** (CPU oversubscribed) | **`[MEASURED]`** *(Exp 4 `3w`)* |
+| **Cloud Dataproc (10M Subset)** | 1 Master + 2 Workers (`n2-standard-4`) | 12 vCPUs | 48 GB | ~4.5–9.2 min | **`[ESTIMATED]`** |
 | **Cloud Dataproc (125.5M Full)** | 1 Master + 8 Workers (`n2-standard-8`) | 72 vCPUs | 288 GB | ~38.5 min | **`[ESTIMATED]`** |
 
 ### Cloud Cost Projection (`[ESTIMATED]`, US-Central1 On-Demand + Dataproc Fee)
@@ -255,11 +274,10 @@ Rather than asserting ungrounded savings, we define an explicit parameter-driven
 1. **One-Step-Ahead Test Evaluation:** For test dates after `2017-08-07`, `lag_7` and `rolling_mean_7` read actual recorded sales from earlier test days (`2017-08-01`–`07`). A true 15-day-ahead forecast requires lags $\ge 16$ days or recursive prediction.
 2. **Recorded-Sales-Only Subset:** Zero-sales `(store, item, date)` rows are omitted from the subset.
 3. **Date-Only Holiday Join:** `is_holiday` marks local/regional Ecuadorian holidays uniformly across all 10 stores.
-4. **Hardware Memory Constraint (3G Configured vs. 1.2g Actual):** Although [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml) allocates `3G` (`3072 MB`) per worker (`9 GB` across 3 workers), the ~7.2 GB host RAM ceiling (and ~5.78 GiB Docker VM RAM) forces actual Spark jobs to cap JVM executor heap at **`1.2 GB` (`1200m`)** via `EXECUTOR_MEMORY=1200m`. Consequently, absolute runtimes are conservative and GBT accumulated uncheckpointed RDD lineage with disk spill.
-5. **Pending Live Benchmarks:** Experiments 0, 1, 3, and 4 remain analytical `[ESTIMATED]` projections until executed on an active Docker Spark cluster with `favorita_full_subset.parquet` mounted.
+4. **Hardware Memory & Single-Host CPU Constraint (3G Configured vs. 1.2g Actual):** Although [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml) allocates `3G` (`3072 MB`) per worker (`9 GB` across 3 workers), host RAM limits (~7.2 GB host in Exp 2; `5.784 GiB` Docker VM with `4` physical CPUs in Exp 3/4) force active JVM executors to **`1.2 GB` (`1200m`)** via `EXECUTOR_MEMORY=1200m` and cause 3-worker runs (`6` vCPUs) to oversubscribe the 4 physical VM CPUs. GBT also accumulated uncheckpointed RDD lineage with disk spill.
 
 ### 8.3. Future Architectural Roadmap
-1. **Live Benchmark Execution:** Run `experiment0_bigdata_justification.py`, `experiment1_storage_benchmark.py`, and `scripts/run_experiments_3_and_4.sh` to replace all `[ESTIMATED]` projections with `[MEASURED]` logs (`pipeline_runs.csv`) and Spark UI screenshots.
+1. **Multi-Node Cloud Verification:** Re-run Experiment 4 on dedicated Cloud Dataproc nodes to eliminate single-host CPU oversubscription and validate multi-node speedup.
 2. **Real-Time Streaming:** Couple **Apache Kafka** POS ingestion with **Spark Structured Streaming** for intraday demand updates.
 3. **GBT Checkpointing & Horizon-Safe Lags:** Enable `spark.sparkContext.setCheckpointDir` for GBT and restrict lags to $\ge 16$ days for strict multi-step forecasting.
 
@@ -267,7 +285,7 @@ Rather than asserting ungrounded savings, we define an explicit parameter-driven
 
 ## 9. Conclusion
 
-We designed and implemented a complete distributed retail demand forecasting pipeline on **Apache Spark 3.5.0** and **Docker**. Empirical measurements confirm that Spark processes the full **125.5M-row** dataset during EDA/ETL (`[MEASURED]`), compresses the workflow into a leakage-free **9.65M-row** single-shuffle calendar window feature set (`[MEASURED]`), and identifies **Random Forest** (**NWRMSLE = 0.5229**, **21.6 min**) as the optimal distributed MLlib trade-off over Linear Regression (**0.5481**, **2.9 min**) and GBT (**0.5206**, **3.1 h**) (`[MEASURED]`). Complemented by transparently labeled **`[ESTIMATED]`** projections for Pandas OOM limits, Parquet I/O, data/resource scalability, and Cloud Dataproc costs (~$81.30/month), the architecture provides a rigorous, reproducible blueprint for enterprise grocery forecasting.
+We designed, deployed, and empirically benchmarked an end-to-end distributed retail demand forecasting pipeline on **Apache Spark 3.5.0** and **Docker**. All five experiments (**Exp 0** Pandas scaling on 1%–100% subset, **Exp 1** CSV vs. Parquet storage/I/O, **Exp 2** model accuracy/cost trade-off, **Exp 3** 2M–10M data scalability, and **Exp 4** 1–3 worker resource scaling) are backed by **`[MEASURED]`** logs in `src/ml_experiments/results/`. Key findings include **84.68% storage savings** and **14.88×–28.57× query speedup** with Snappy Parquet, **Random Forest** (**NWRMSLE = 0.5229**, **21.6 min**) as the optimal MLlib trade-off over GBT (**3.1 h**), sub-linear **$O(N)$ data scaling** (`4.38×` time for `5.06×` rows), and the empirical proof that single-host container scaling peaks at **2 workers (`1.20×`)** when matching physical VM CPUs. Together with transparently labeled **`[ESTIMATED]`** projections for 125.5M Pandas OOM (>51 GB RSS) and Cloud Dataproc costs (~$81.30/month), the project offers a reproducible blueprint for enterprise grocery forecasting.
 
 ---
 

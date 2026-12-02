@@ -1,152 +1,236 @@
 #!/usr/bin/env python3
 """
 Experiment 0: Big Data Justification (Criteria A1)
-Benchmarks single-node Pandas performance vs. Dataset scale.
-Measures memory consumption and execution time on increasing subsets,
-identifies Out-Of-Memory (OOM) / thrashing thresholds, and extrapolates to 125.5M rows.
+Measures single-node Pandas RAM (deep DataFrame memory + peak OS RSS) and execution
+time across 1% to 100% of the 10M-row subset in isolated subprocesses, then
+extrapolates [ESTIMATED] requirements to the full 125.5M dataset and post-Feature
+Engineering / sort-shuffle working set.
 
 Outputs:
-  - Prints benchmark table with explicit [MEASURED] and [ESTIMATED] tags.
-  - Saves results to src/ml_experiments/results/experiment0_bigdata_justification.csv
+  - src/ml_experiments/results/experiment0_bigdata_justification.csv
+  - src/ml_experiments/results/experiment0_bigdata_justification.json
 """
 
-import sys
+import json
 import os
+import resource
+import subprocess
+import sys
 import time
-import psutil
+from datetime import datetime
 import pandas as pd
-import numpy as np
 
-def get_process_memory_mb():
-    process = psutil.Process(os.getpid())
-    return process.memory_info().rss / (1024 * 1024)
+
+def read_subset_exact(parquet_path, target_rows=None):
+    """Reads up to `target_rows` cleanly from a Parquet directory using PyArrow batches."""
+    import pyarrow.parquet as pq
+    import pyarrow as pa
+
+    if target_rows is None:
+        return pd.read_parquet(parquet_path)
+
+    dataset = pq.ParquetDataset(parquet_path)
+    tables = []
+    collected = 0
+    for frag in dataset.fragments:
+        tbl = frag.to_table()
+        if collected + tbl.num_rows <= target_rows:
+            tables.append(tbl)
+            collected += tbl.num_rows
+        else:
+            need = target_rows - collected
+            if need > 0:
+                tables.append(tbl.slice(0, need))
+                collected += need
+            break
+    full_tbl = pa.concat_tables(tables)
+    return full_tbl.to_pandas()
+
+
+def run_worker(parquet_path, frac, total_rows):
+    """Isolated single-fraction benchmark executed in a fresh subprocess."""
+    target_rows = total_rows if frac >= 1.0 else max(1, int(total_rows * frac))
+
+    t0 = time.time()
+    df = read_subset_exact(parquet_path, None if frac >= 1.0 else target_rows)
+    load_time = time.time() - t0
+
+    df_ram_mb = df.memory_usage(deep=True).sum() / (1024 * 1024)
+
+    # Aggregation test (GroupBy store & sum)
+    t_agg = time.time()
+    _ = df.groupby("store_nbr", observed=True)["unit_sales"].agg(["count", "mean", "sum"])
+    agg_time = time.time() - t_agg
+
+    # Sort + rolling window test (simulating single-node time-series window shuffle)
+    t_win = time.time()
+    df_sorted = df[["store_nbr", "item_nbr", "date", "unit_sales"]].sort_values(
+        ["store_nbr", "item_nbr", "date"]
+    )
+    _ = df_sorted.groupby(["store_nbr", "item_nbr"], sort=False)["unit_sales"].rolling(7).mean()
+    win_time = time.time() - t_win
+
+    # Peak RSS (Linux ru_maxrss is in KiB; macOS is in bytes)
+    maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_rss_mb = maxrss / (1024 * 1024) if sys.platform == "darwin" else maxrss / 1024.0
+
+    res = {
+        "status": "MEASURED",
+        "scale_label": f"{int(frac * 100)}% Subset",
+        "rows": len(df),
+        "df_ram_mb": round(df_ram_mb, 1),
+        "peak_rss_mb": round(peak_rss_mb, 1),
+        "load_time_s": round(load_time, 2),
+        "agg_time_s": round(agg_time, 2),
+        "window_sort_time_s": round(win_time, 2),
+        "total_time_s": round(load_time + agg_time + win_time, 2),
+        "note": "Completed in single-node Pandas",
+    }
+    print("RESULT_JSON=" + json.dumps(res), flush=True)
+
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python experiment0_bigdata_justification.py <path_to_parquet>")
-        print("Defaulting to data/processed/favorita_full_subset.parquet")
-        parquet_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../data/processed/favorita_full_subset.parquet"))
-    else:
-        parquet_path = sys.argv[1]
-
-    print("=" * 70)
-    print("EXPERIMENT 0: BIG DATA & SINGLE-NODE LIMITATION BENCHMARK (Pandas)")
-    print("=" * 70)
-
-    if not os.path.exists(parquet_path):
-        print(f"⚠️ Target file not found at: {parquet_path}")
-        print("Running in theoretical calibration mode based on measured Pandas memory profiling...")
-        run_calibration_mode()
+    if len(sys.argv) >= 5 and sys.argv[1] == "--worker":
+        run_worker(sys.argv[2], float(sys.argv[3]), int(sys.argv[4]))
         return
 
-    print(f"Reading dataset: {parquet_path}")
-    mem_before = get_process_memory_mb()
-    t0 = time.time()
-    
-    # Read row count
-    df_sample = pd.read_parquet(parquet_path, columns=["unit_sales"])
-    total_subset_rows = len(df_sample)
-    del df_sample
+    if len(sys.argv) < 2:
+        parquet_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "../../data/processed/favorita_full_subset.parquet")
+        )
+    else:
+        parquet_path = os.path.abspath(sys.argv[1])
+
+    print("=" * 78, flush=True)
+    print("EXPERIMENT 0: BIG DATA JUSTIFICATION — SINGLE-NODE PANDAS VS. SPARK", flush=True)
+    print("=" * 78, flush=True)
+
+    if not os.path.exists(parquet_path):
+        raise FileNotFoundError(f"Parquet dataset not found at: {parquet_path}")
+
+    import pyarrow.parquet as pq
+    total_rows = sum(f.metadata.num_rows for f in pq.ParquetDataset(parquet_path).fragments)
+    print(f"Input Parquet: {parquet_path} ({total_rows:,} rows)", flush=True)
 
     fractions = [0.01, 0.05, 0.10, 0.25, 0.50, 1.00]
     results = []
 
-    print(f"\nSubsetting benchmark across {total_subset_rows:,} rows:\n")
-
     for frac in fractions:
-        rows_to_read = int(total_subset_rows * frac)
-        t_start = time.time()
-        m_start = get_process_memory_mb()
-        
-        # Load batch
-        df = pd.read_parquet(parquet_path)
-        if frac < 1.0:
-            df = df.iloc[:rows_to_read]
-        
-        load_time = time.time() - t_start
-        mem_loaded = get_process_memory_mb() - m_start
-        
-        # Simple aggregation test (GroupBy store & sum)
-        t_agg_start = time.time()
-        agg_res = df.groupby("store_nbr")["unit_sales"].agg(["count", "mean", "sum"])
-        agg_time = time.time() - t_agg_start
-        
-        # Rolling test (Simulating window)
-        t_roll_start = time.time()
-        try:
-            # Sort and rolling on 1 series
-            s_test = df[df["store_nbr"] == 44]["unit_sales"].rolling(7).mean()
-            roll_time = (time.time() - t_roll_start) * (10) # scale across 10 stores
-        except Exception:
-            roll_time = np.nan
-        
-        total_time = load_time + agg_time + roll_time
-        
-        print(f"[{'MEASURED':^10}] Rows: {len(df):>10,} | RAM: {mem_loaded:>8.1f} MB | Load: {load_time:>6.2f}s | GroupBy: {agg_time:>6.2f}s | Total: {total_time:>6.2f}s")
-        
-        results.append({
-            "status": "MEASURED",
-            "rows": len(df),
-            "ram_mb": round(mem_loaded, 1),
-            "load_time_s": round(load_time, 2),
-            "agg_time_s": round(agg_time, 2),
-            "total_time_s": round(total_time, 2)
-        })
-        del df
+        cmd = [sys.executable, os.path.abspath(__file__), "--worker", parquet_path, str(frac), str(total_rows)]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            target_r = int(total_rows * frac)
+            err_msg = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or ["Non-zero exit"]
+            row = {
+                "status": "MEASURED",
+                "scale_label": f"{int(frac * 100)}% Subset",
+                "rows": target_r,
+                "df_ram_mb": None,
+                "peak_rss_mb": None,
+                "load_time_s": None,
+                "agg_time_s": None,
+                "window_sort_time_s": None,
+                "total_time_s": None,
+                "note": f"FAILED/OOM (rc={proc.returncode}): {err_msg[0][:120]}",
+            }
+            print(f"[MEASURED] {row['scale_label']:>12s} | Rows: {target_r:>10,} | {row['note']}", flush=True)
+            results.append(row)
+            continue
 
-    # Extrapolations to Full 125.5M rows
-    extrapolate_and_save(results)
+        parsed = None
+        for line in proc.stdout.splitlines():
+            if line.startswith("RESULT_JSON="):
+                parsed = json.loads(line.split("=", 1)[1])
+        if parsed:
+            results.append(parsed)
+            print(
+                f"[MEASURED] {parsed['scale_label']:>12s} | Rows: {parsed['rows']:>10,} | "
+                f"DF RAM: {parsed['df_ram_mb']:>7.1f} MB | Peak RSS: {parsed['peak_rss_mb']:>7.1f} MB | "
+                f"Load: {parsed['load_time_s']:>5.2f}s | Win+Sort: {parsed['window_sort_time_s']:>6.2f}s | "
+                f"Total: {parsed['total_time_s']:>6.2f}s",
+                flush=True,
+            )
 
-def run_calibration_mode():
-    """Outputs analytical Pandas scaling estimates when data file is not present locally."""
-    # Analytical estimate for 64-bit Pandas DataFrame with 15 columns (floats, ints, dates, categories)
-    # Memory footprint = ~115 bytes per row in memory + ~3x overhead for intermediate groupby/sort operations
-    base_rows = [100000, 500000, 1000000, 2500000, 5000000, 10075199]
-    results = []
-    
-    for r in base_rows:
-        ram = (r * 115) / (1024 * 1024) # ~115 bytes/row in memory
-        load_t = r * 0.0000085
-        agg_t = r * 0.0000032
-        tot_t = load_t + agg_t
-        results.append({
-            "status": "ESTIMATED",
-            "rows": r,
-            "ram_mb": round(ram, 1),
-            "load_time_s": round(load_t, 2),
-            "agg_time_s": round(agg_t, 2),
-            "total_time_s": round(tot_t, 2)
-        })
-    
-    extrapolate_and_save(results)
+    # Anchor extrapolation on the largest successful MEASURED run
+    measured_ok = [r for r in results if r["df_ram_mb"] is not None]
+    anchor = measured_ok[-1]
+    scale_125m = 125_497_040 / anchor["rows"]
 
-def extrapolate_and_save(results):
-    # Full dataset extrapolation (125,497,040 rows)
-    full_rows = 125497040
-    extrapolated_ram_gb = (full_rows * 115) / (1024 * 1024 * 1024) # ~13.7 GB raw in-memory DataFrame
-    # With Pandas 3x overhead for Window / Join operations:
-    peak_ram_gb = extrapolated_ram_gb * 3.2 # ~43.8 GB Peak RAM
-    extrapolated_time_s = full_rows * (0.0000085 + 0.0000032) # ~1,468s
+    # Extrapolation 1: Full 125.5M raw/joined dataset (same schema as subset)
+    est_125m_df_mb = anchor["df_ram_mb"] * scale_125m
+    est_125m_peak_mb = anchor["peak_rss_mb"] * scale_125m
+    est_125m_load_s = anchor["load_time_s"] * scale_125m
+    est_125m_agg_s = anchor["agg_time_s"] * scale_125m
+    est_125m_win_s = anchor["window_sort_time_s"] * scale_125m
+    est_125m_tot_s = est_125m_load_s + est_125m_agg_s + est_125m_win_s
 
     results.append({
         "status": "ESTIMATED",
-        "rows": full_rows,
-        "ram_mb": round(extrapolated_ram_gb * 1024, 1),
-        "load_time_s": round(extrapolated_time_s * 0.72, 2),
-        "agg_time_s": round(extrapolated_time_s * 0.28, 2),
-        "total_time_s": round(extrapolated_time_s, 2),
-        "note": f"Exceeds typical single-node RAM (16GB). Peak required RAM: ~{peak_ram_gb:.1f} GB (OOM Crash)."
+        "scale_label": "Full 125.5M (Joined)",
+        "rows": 125_497_040,
+        "df_ram_mb": round(est_125m_df_mb, 1),
+        "peak_rss_mb": round(est_125m_peak_mb, 1),
+        "load_time_s": round(est_125m_load_s, 2),
+        "agg_time_s": round(est_125m_agg_s, 2),
+        "window_sort_time_s": round(est_125m_win_s, 2),
+        "total_time_s": round(est_125m_tot_s, 2),
+        "note": (
+            f"Linear {scale_125m:.2f}x extrapolation from {anchor['scale_label']}: "
+            f"~{est_125m_df_mb/1024:.1f} GB DF / ~{est_125m_peak_mb/1024:.1f} GB Peak RSS (OOM on 16GB host)."
+        ),
+    })
+
+    # Extrapolation 2: 125.5M post-Feature-Engineering + Shuffle/Sort Buffers
+    # Feature engineering adds 10+ float64/int32 cols (lag_7/14/28, rolling_mean_7/28, calendar,
+    # target log1p, weight, indexed categories) ≈ +45% DataFrame width, and Spark/Pandas shuffle+sort
+    # copies require ~2.2x peak working RSS on top of DataFrame memory.
+    fe_width_factor = 1.45
+    est_fe_df_mb = est_125m_df_mb * fe_width_factor
+    est_fe_peak_mb = est_125m_peak_mb * fe_width_factor
+    est_fe_tot_s = est_125m_tot_s * fe_width_factor
+
+    results.append({
+        "status": "ESTIMATED",
+        "scale_label": "Full 125.5M + FE + Sort",
+        "rows": 120_250_000,  # ~95.8% after 28-day burn-in
+        "df_ram_mb": round(est_fe_df_mb, 1),
+        "peak_rss_mb": round(est_fe_peak_mb, 1),
+        "load_time_s": round(est_125m_load_s, 2),
+        "agg_time_s": round(est_125m_agg_s * fe_width_factor, 2),
+        "window_sort_time_s": round(est_125m_win_s * fe_width_factor, 2),
+        "total_time_s": round(est_fe_tot_s, 2),
+        "note": (
+            f"Post-FE (+10 lag/rolling/calendar cols, 1.45x width): "
+            f"~{est_fe_df_mb/1024:.1f} GB DF / ~{est_fe_peak_mb/1024:.1f} GB Peak RSS (Requires distributed Spark)."
+        ),
     })
 
     out_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../ml_experiments/results"))
     os.makedirs(out_dir, exist_ok=True)
     out_csv = os.path.join(out_dir, "experiment0_bigdata_justification.csv")
-    
+    out_json = os.path.join(out_dir, "experiment0_bigdata_justification.json")
+
     df_out = pd.DataFrame(results)
     df_out.to_csv(out_csv, index=False)
-    print(f"\n✅ Results saved to: {out_csv}")
-    print("\nSummary Comparison Table (Big Data Justification):")
-    print(df_out.to_string(index=False))
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "experiment": "0 - big data justification (pandas single-node vs spark)",
+                "run_at": datetime.now().isoformat(timespec="seconds"),
+                "anchor_scale": anchor["scale_label"],
+                "anchor_rows": anchor["rows"],
+                "results": results,
+            },
+            f,
+            indent=2,
+        )
+
+    print("\n" + "=" * 78, flush=True)
+    print(f"✅ Saved CSV:  {out_csv}", flush=True)
+    print(f"✅ Saved JSON: {out_json}", flush=True)
+    print("\nSummary Table:", flush=True)
+    print(df_out[["status", "scale_label", "rows", "df_ram_mb", "peak_rss_mb", "total_time_s"]].to_string(index=False), flush=True)
+
 
 if __name__ == "__main__":
     main()

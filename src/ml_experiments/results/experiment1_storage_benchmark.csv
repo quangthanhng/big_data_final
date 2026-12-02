@@ -1,0 +1,3 @@
+status,format,data_size_mb,total_dir_mb,query_a_min_s,query_a_median_s,query_a_mean_s,query_b_min_s,query_b_median_s,query_b_mean_s
+MEASURED,csv,933.85,941.15,14.6,16.22,18.35,11.57,13.14,13.82
+MEASURED,parquet,143.1,144.22,0.99,1.09,1.14,0.41,0.46,0.63

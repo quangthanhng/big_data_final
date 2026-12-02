@@ -1,0 +1,99 @@
+{
+  "label": "exp3_2M",
+  "run_at": "2026-12-01T17:43:57",
+  "model": "RandomForest",
+  "fraction": 0.1985,
+  "input_rows_total": 10075199,
+  "feature_rows": 1895171,
+  "executors": 2,
+  "executor_cores": "2",
+  "total_cores": 4,
+  "executor_memory": "1200m",
+  "read_s": 4.06,
+  "feature_eng_s": 17.63,
+  "train_s": 73.76,
+  "predict_eval_s": 3.2,
+  "total_s": 98.9,
+  "nwrmsle": 0.52162,
+  "rmse": 21.09365,
+  "cluster": {
+    "master": "spark://spark-master:7077",
+    "executors": 2,
+    "executor_cores": "2",
+    "executor_memory": "1200m",
+    "default_parallelism": 4,
+    "shuffle_partitions": "16"
+  },
+  "result": {
+    "model": "RandomForest",
+    "nwrmsle": 0.52162,
+    "rmsle": 0.52231,
+    "rmse": 21.09365,
+    "mae": 4.16991,
+    "n_test": 58823,
+    "train_time_s": 73.76,
+    "predict_time_s": 3.2,
+    "feature_importances": [
+      {
+        "feature": "rolling_mean_7",
+        "importance": 0.45438
+      },
+      {
+        "feature": "rolling_mean_28",
+        "importance": 0.23644
+      },
+      {
+        "feature": "lag_7",
+        "importance": 0.14326
+      },
+      {
+        "feature": "lag_14",
+        "importance": 0.08977
+      },
+      {
+        "feature": "lag_28",
+        "importance": 0.0465
+      },
+      {
+        "feature": "is_weekend",
+        "importance": 0.00894
+      },
+      {
+        "feature": "family_idx",
+        "importance": 0.00566
+      },
+      {
+        "feature": "city_idx",
+        "importance": 0.00555
+      },
+      {
+        "feature": "onpromotion",
+        "importance": 0.00239
+      },
+      {
+        "feature": "day_of_week",
+        "importance": 0.00192
+      },
+      {
+        "feature": "day_of_month",
+        "importance": 0.00178
+      },
+      {
+        "feature": "store_nbr_cat_idx",
+        "importance": 0.00141
+      },
+      {
+        "feature": "store_type_idx",
+        "importance": 0.00041
+      },
+      {
+        "feature": "perishable",
+        "importance": 0.00036
+      },
+      {
+        "feature": "oil_price",
+        "importance": 0.00035
+      }
+    ]
+  }
+}

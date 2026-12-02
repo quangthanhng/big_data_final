@@ -1,41 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 4: Horizontal Scaling Projection [ESTIMATED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#b45309" font-weight="600">[ESTIMATED — Amdahl's Law Model, Pending Live Run] 10M Subset | 1 vs 2 vs 3 Workers</text>
+    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 4: Horizontal Scaling on Single Docker Host [MEASURED]</text>
+    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — pipeline_runs.csv] 9.65M Feats | 1W (2C) vs 2W (4C) vs 3W (6 vCPU on 4-CPU Host)</text>
 
-    <!-- Subplot 1: Total Runtime Reduction -->
+    <!-- Subplot 1: Total Runtime (s) -->
     <g transform="translate(60, 100)">
-        <text x="140" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Est. Total Runtime (Minutes)</text>
+        <text x="140" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Measured Runtime (Seconds)</text>
         <line x1="40" y1="240" x2="280" y2="240" stroke="#cbd5e1" stroke-width="2"/>
         
+        <!-- Y Axis: 0 to 600s -> 240px (1s = 0.4px) -->
         <text x="35" y="245" text-anchor="end" font-size="11" fill="#94a3b8">0</text>
         <line x1="40" y1="160" x2="280" y2="160" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="165" text-anchor="end" font-size="11" fill="#94a3b8">20m</text>
+        <text x="35" y="165" text-anchor="end" font-size="11" fill="#94a3b8">200s</text>
         <line x1="40" y1="80" x2="280" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">40m</text>
+        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">400s</text>
 
-        <rect x="65" y="41" width="50" height="199" fill="#ef4444" fill-opacity="0.85" rx="4"/>
-        <text x="90" y="32" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">~49.8 min</text>
+        <!-- 1W: 519.51s -> 208px -> y=32 -->
+        <rect x="65" y="32" width="50" height="208" fill="#f59e0b" rx="4"/>
+        <text x="90" y="23" text-anchor="middle" font-size="12" font-weight="bold" fill="#b45309">519.5s</text>
         <text x="90" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">1 Worker</text>
         <text x="90" y="275" text-anchor="middle" font-size="10" fill="#64748b">(2 Cores)</text>
 
-        <rect x="145" y="136" width="50" height="104" fill="#f59e0b" fill-opacity="0.85" rx="4"/>
-        <text x="170" y="127" text-anchor="middle" font-size="12" font-weight="bold" fill="#b45309">~26.1 min</text>
+        <!-- 2W: 432.02s -> 173px -> y=67 -->
+        <rect x="145" y="67" width="50" height="173" fill="#10b981" rx="4"/>
+        <text x="170" y="58" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">432.0s ★</text>
         <text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">2 Workers</text>
-        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#64748b">(4 Cores)</text>
+        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#047857">(4 Cores Opt)</text>
 
-        <rect x="225" y="166" width="50" height="74" fill="#10b981" fill-opacity="0.85" rx="4"/>
-        <text x="250" y="157" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">~18.5 min</text>
+        <!-- 3W: 527.42s -> 211px -> y=29 -->
+        <rect x="225" y="29" width="50" height="211" fill="#ef4444" rx="4"/>
+        <text x="250" y="20" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">527.4s</text>
         <text x="250" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3 Workers</text>
-        <text x="250" y="275" text-anchor="middle" font-size="10" fill="#64748b">(6 Cores)</text>
+        <text x="250" y="275" text-anchor="middle" font-size="10" fill="#b91c1c">(6 vCPU &gt; 4)</text>
     </g>
 
-    <!-- Subplot 2: Speedup vs Ideal Line -->
+    <!-- Subplot 2: Measured Speedup vs Ideal -->
     <g transform="translate(420, 100)">
-        <text x="160" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Projected Speedup vs. Ideal</text>
+        <text x="160" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Measured Speedup vs. Ideal</text>
         <line x1="50" y1="240" x2="290" y2="240" stroke="#cbd5e1" stroke-width="2"/>
         <line x1="50" y1="40" x2="50" y2="240" stroke="#cbd5e1" stroke-width="2"/>
 
+        <!-- Y Axis: 0x to 3.5x -> 200px (1x = 57px) -->
         <text x="42" y="245" text-anchor="end" font-size="11" fill="#94a3b8">0x</text>
         <line x1="50" y1="183" x2="290" y2="183" stroke="#f1f5f9" stroke-width="1"/>
         <text x="42" y="188" text-anchor="end" font-size="11" fill="#94a3b8">1.0x</text>
@@ -44,26 +49,28 @@
         <line x1="50" y1="69" x2="290" y2="69" stroke="#f1f5f9" stroke-width="1"/>
         <text x="42" y="74" text-anchor="end" font-size="11" fill="#94a3b8">3.0x</text>
 
+        <!-- Ideal Linear -->
         <line x1="80" y1="183" x2="260" y2="69" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
         <text x="270" y="65" font-size="11" fill="#94a3b8">Ideal (3.0×)</text>
 
-        <polyline points="80,183 170,132 260,86" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="5,3"/>
+        <!-- Actual Measured Speedup: 1W=1.00x (y=183), 2W=1.20x (y=240 - 1.20*57 = 171.6 -> 172), 3W=0.99x (y=184) -->
+        <polyline points="80,183 170,172 260,184" fill="none" stroke="#2563eb" stroke-width="3"/>
         
         <circle cx="80" cy="183" r="6" fill="#2563eb"/>
-        <text x="80" y="170" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1.00×</text>
+        <text x="80" y="169" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1.00×</text>
         <text x="80" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">1 W</text>
         <text x="80" y="275" text-anchor="middle" font-size="10" fill="#64748b">Baseline</text>
 
-        <circle cx="170" cy="132" r="6" fill="#2563eb"/>
-        <text x="170" y="120" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">~1.90×</text>
+        <circle cx="170" cy="172" r="7" fill="#10b981" stroke="#047857" stroke-width="2"/>
+        <text x="170" y="156" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">1.20× Peak</text>
         <text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">2 W</text>
-        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#b45309">Est. 95% Eff</text>
+        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#047857">4/4 Host CPUs</text>
 
-        <circle cx="260" cy="86" r="6" fill="#2563eb"/>
-        <text x="260" y="74" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">~2.70×</text>
+        <circle cx="260" cy="184" r="6" fill="#ef4444"/>
+        <text x="260" y="168" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">0.99×</text>
         <text x="260" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3 W</text>
-        <text x="260" y="275" text-anchor="middle" font-size="10" fill="#b45309">Est. 90% Eff</text>
+        <text x="260" y="275" text-anchor="middle" font-size="10" fill="#b91c1c">Oversubscribed</text>
     </g>
 
-    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Analytical Amdahl projection (s ≈ 5% serial + shuffle overhead), pending live 1/2/3-worker execution.</text>
+    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Key Insight: 2W hits 1.20× peak on the 4-CPU Docker VM; 3W oversubscribes 6 vCPUs onto 4 physical CPUs + adds bridge shuffle.</text>
 </svg>

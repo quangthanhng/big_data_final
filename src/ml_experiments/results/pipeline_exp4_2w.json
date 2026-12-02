@@ -1,0 +1,99 @@
+{
+  "label": "exp4_2w",
+  "run_at": "2026-12-01T18:11:26",
+  "model": "RandomForest",
+  "fraction": 1.0,
+  "input_rows_total": 10075199,
+  "feature_rows": 9653492,
+  "executors": 2,
+  "executor_cores": "2",
+  "total_cores": 4,
+  "executor_memory": "1200m",
+  "read_s": 3.06,
+  "feature_eng_s": 42.09,
+  "train_s": 382.61,
+  "predict_eval_s": 4.13,
+  "total_s": 432.02,
+  "nwrmsle": 0.5234,
+  "rmse": 19.79791,
+  "cluster": {
+    "master": "spark://spark-master:7077",
+    "executors": 2,
+    "executor_cores": "2",
+    "executor_memory": "1200m",
+    "default_parallelism": 4,
+    "shuffle_partitions": "16"
+  },
+  "result": {
+    "model": "RandomForest",
+    "nwrmsle": 0.5234,
+    "rmsle": 0.52407,
+    "rmse": 19.79791,
+    "mae": 4.30095,
+    "n_test": 299150,
+    "train_time_s": 382.61,
+    "predict_time_s": 4.13,
+    "feature_importances": [
+      {
+        "feature": "rolling_mean_7",
+        "importance": 0.45449
+      },
+      {
+        "feature": "rolling_mean_28",
+        "importance": 0.24001
+      },
+      {
+        "feature": "lag_7",
+        "importance": 0.14243
+      },
+      {
+        "feature": "lag_14",
+        "importance": 0.09049
+      },
+      {
+        "feature": "lag_28",
+        "importance": 0.04597
+      },
+      {
+        "feature": "is_weekend",
+        "importance": 0.0094
+      },
+      {
+        "feature": "city_idx",
+        "importance": 0.0053
+      },
+      {
+        "feature": "family_idx",
+        "importance": 0.00359
+      },
+      {
+        "feature": "onpromotion",
+        "importance": 0.00236
+      },
+      {
+        "feature": "day_of_month",
+        "importance": 0.00182
+      },
+      {
+        "feature": "day_of_week",
+        "importance": 0.00178
+      },
+      {
+        "feature": "store_nbr_cat_idx",
+        "importance": 0.00097
+      },
+      {
+        "feature": "month",
+        "importance": 0.00035
+      },
+      {
+        "feature": "perishable",
+        "importance": 0.00029
+      },
+      {
+        "feature": "oil_price",
+        "importance": 0.00026
+      }
+    ]
+  }
+}

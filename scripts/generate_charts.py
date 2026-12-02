@@ -12,63 +12,73 @@ DOCS_IMG_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../docs/
 os.makedirs(DOCS_IMG_DIR, exist_ok=True)
 
 # ----------------------------------------------------------------------
-# 1. Chart 1: Storage Benchmark (CSV vs Parquet) — [ESTIMATED]
+# 1. Chart 1: Storage Benchmark (CSV vs Parquet) — [MEASURED]
 # ----------------------------------------------------------------------
 def generate_chart1_storage():
     svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 1: Storage Footprint &amp; Read I/O [ESTIMATED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#b45309" font-weight="600">[ESTIMATED — Pending Live Run] 10-Store Subset (~10M rows) | Parquet load anchored on Exp 2 (74.0s)</text>
+    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 1: Storage Footprint &amp; Query Latency [MEASURED]</text>
+    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — experiment1_storage_benchmark.json] 10,075,199 rows | 3 Workers (1200m exec) | Median of 3 runs</text>
 
     <!-- Subplot 1: File Size (MB) -->
-    <g transform="translate(60, 100)">
-        <text x="140" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Est. Disk Footprint (MB)</text>
+    <g transform="translate(50, 100)">
+        <text x="140" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Disk Footprint (MB, Data Only)</text>
         <line x1="40" y1="260" x2="280" y2="260" stroke="#cbd5e1" stroke-width="2"/>
         
         <line x1="40" y1="200" x2="280" y2="200" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="205" text-anchor="end" font-size="11" fill="#94a3b8">500</text>
+        <text x="35" y="205" text-anchor="end" font-size="11" fill="#94a3b8">333</text>
         <line x1="40" y1="140" x2="280" y2="140" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="145" text-anchor="end" font-size="11" fill="#94a3b8">1000</text>
+        <text x="35" y="145" text-anchor="end" font-size="11" fill="#94a3b8">667</text>
         <line x1="40" y1="80" x2="280" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">1500</text>
+        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">1000</text>
         
-        <rect x="75" y="90" width="60" height="170" fill="#ef4444" fill-opacity="0.85" rx="4"/>
-        <text x="105" y="80" text-anchor="middle" font-size="13" font-weight="bold" fill="#b91c1c">~1,420 MB</text>
+        <!-- CSV: 933.85 MB -> height = 933.85 * 0.18 = 168.1 -> y = 92 -->
+        <rect x="75" y="92" width="60" height="168" fill="#ef4444" rx="4"/>
+        <text x="105" y="82" text-anchor="middle" font-size="13" font-weight="bold" fill="#b91c1c">933.9 MB</text>
         <text x="105" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Raw CSV</text>
         
-        <rect x="185" y="214" width="60" height="46" fill="#10b981" fill-opacity="0.85" rx="4"/>
-        <text x="215" y="204" text-anchor="middle" font-size="13" font-weight="bold" fill="#047857">~385 MB</text>
+        <!-- Parquet: 143.10 MB -> height = 143.10 * 0.18 = 25.8 -> y = 234 -->
+        <rect x="185" y="234" width="60" height="26" fill="#10b981" rx="4"/>
+        <text x="215" y="224" text-anchor="middle" font-size="13" font-weight="bold" fill="#047857">143.1 MB</text>
         <text x="215" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Parquet</text>
 
-        <rect x="155" y="120" width="120" height="28" rx="14" fill="#d1fae5"/>
-        <text x="215" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#065f46">Est. ↓ 72.9%</text>
+        <rect x="148" y="120" width="134" height="28" rx="14" fill="#d1fae5"/>
+        <text x="215" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#065f46">↓ 84.7% (6.53×)</text>
     </g>
 
-    <!-- Subplot 2: Read I/O Time (s) -->
-    <g transform="translate(420, 100)">
-        <text x="160" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Est. Read I/O Time (Seconds)</text>
-        <line x1="40" y1="260" x2="300" y2="260" stroke="#cbd5e1" stroke-width="2"/>
+    <!-- Subplot 2: Median Query Latency (s) -->
+    <g transform="translate(390, 100)">
+        <text x="180" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Median Query Latency (Seconds)</text>
+        <line x1="40" y1="260" x2="350" y2="260" stroke="#cbd5e1" stroke-width="2"/>
 
-        <line x1="40" y1="200" x2="300" y2="200" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="205" text-anchor="end" font-size="11" fill="#94a3b8">100</text>
-        <line x1="40" y1="140" x2="300" y2="140" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="145" text-anchor="end" font-size="11" fill="#94a3b8">200</text>
-        <line x1="40" y1="80" x2="300" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">300</text>
+        <line x1="40" y1="200" x2="350" y2="200" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="205" text-anchor="end" font-size="11" fill="#94a3b8">6s</text>
+        <line x1="40" y1="140" x2="350" y2="140" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="145" text-anchor="end" font-size="11" fill="#94a3b8">12s</text>
+        <line x1="40" y1="80" x2="350" y2="80" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">18s</text>
 
-        <rect x="85" y="87" width="60" height="173" fill="#f97316" fill-opacity="0.85" rx="4"/>
-        <text x="115" y="77" text-anchor="middle" font-size="13" font-weight="bold" fill="#c2410c">~298.5 s</text>
-        <text x="115" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Raw CSV</text>
+        <!-- Scale: 18s = 180px (1s = 10px) -->
+        <!-- Query A CSV: 16.22s -> 162px -> y=98 -->
+        <rect x="60" y="98" width="46" height="162" fill="#f97316" rx="4"/>
+        <text x="83" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#c2410c">16.22s</text>
+        <!-- Query A Parquet: 1.09s -> 11px -> y=249 -->
+        <rect x="114" y="249" width="46" height="11" fill="#3b82f6" rx="3"/>
+        <text x="137" y="239" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d4ed8">1.09s</text>
+        <text x="110" y="280" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Query A (Full)</text>
+        <text x="110" y="296" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e40af">14.9× Faster</text>
 
-        <rect x="195" y="217" width="60" height="43" fill="#3b82f6" fill-opacity="0.85" rx="4"/>
-        <text x="225" y="207" text-anchor="middle" font-size="13" font-weight="bold" fill="#1d4ed8">74.0 s*</text>
-        <text x="225" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Parquet</text>
-
-        <rect x="168" y="120" width="120" height="28" rx="14" fill="#dbeafe"/>
-        <text x="228" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">Est. ~4.0× Faster</text>
+        <!-- Query B CSV: 13.14s -> 131px -> y=129 -->
+        <rect x="210" y="129" width="46" height="131" fill="#f97316" rx="4"/>
+        <text x="233" y="119" text-anchor="middle" font-size="12" font-weight="bold" fill="#c2410c">13.14s</text>
+        <!-- Query B Parquet: 0.46s -> 5px -> y=255 -->
+        <rect x="264" y="255" width="46" height="5" fill="#3b82f6" rx="2"/>
+        <text x="287" y="245" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d4ed8">0.46s</text>
+        <text x="260" y="280" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Query B (Filter)</text>
+        <text x="260" y="296" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e40af">28.6× Faster</text>
     </g>
 
-    <text x="400" y="420" text-anchor="middle" font-size="12" fill="#64748b">Note: Analytical estimate pending live run of experiment1_storage_benchmark.py (*74.0s anchored on Exp 2 Parquet load).</text>
+    <text x="400" y="428" text-anchor="middle" font-size="12" fill="#64748b">Measured Result: Snappy Parquet shrinks storage by 84.7% and delivers 14.9×–28.6× speedup via column pruning &amp; pushdown.</text>
 </svg>"""
     with open(os.path.join(DOCS_IMG_DIR, "chart1_storage_io.svg"), "w") as f:
         f.write(svg)
@@ -134,22 +144,22 @@ def generate_chart2_models():
     print("✅ Created chart2_model_tradeoff.svg")
 
 # ----------------------------------------------------------------------
-# 3. Chart 3: Data Scalability Projection (Exp 3) — [ESTIMATED]
+# 3. Chart 3: Data Scalability Benchmark (Exp 3) — [MEASURED]
 # ----------------------------------------------------------------------
 def generate_chart3_scalability():
     svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 3: Data Scalability Projection [ESTIMATED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#b45309" font-weight="600">[ESTIMATED — Pending Live Run] 2 Workers (4 Cores, 1.2GB/exec) | 10M RF Train anchored on Exp 2</text>
+    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 3: Data Scalability &amp; Stage Breakdown [MEASURED]</text>
+    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — pipeline_runs.csv] 2 Workers (4 Cores, 1.2GB/exec) | Random Forest (30 trees, depth 10)</text>
 
     <!-- Legend -->
-    <g transform="translate(180, 90)">
+    <g transform="translate(170, 90)">
         <rect x="0" y="0" width="16" height="12" fill="#3b82f6" rx="2"/>
-        <text x="24" y="11" font-size="12" fill="#334155">Est. Read I/O</text>
+        <text x="24" y="11" font-size="12" fill="#334155">Parquet Read I/O</text>
         <rect x="150" y="0" width="16" height="12" fill="#8b5cf6" rx="2"/>
-        <text x="174" y="11" font-size="12" fill="#334155">Est. Feature Eng (Window Shuffle)</text>
-        <rect x="380" y="0" width="16" height="12" fill="#10b981" rx="2"/>
-        <text x="404" y="11" font-size="12" fill="#334155">RF Model Training</text>
+        <text x="174" y="11" font-size="12" fill="#334155">Feature Eng (Window Shuffle)</text>
+        <rect x="370" y="0" width="16" height="12" fill="#10b981" rx="2"/>
+        <text x="394" y="11" font-size="12" fill="#334155">RF Training + Eval</text>
     </g>
 
     <!-- Chart Body -->
@@ -157,96 +167,105 @@ def generate_chart3_scalability():
         <line x1="40" y1="240" x2="580" y2="240" stroke="#94a3b8" stroke-width="2"/>
         <line x1="40" y1="0" x2="40" y2="240" stroke="#94a3b8" stroke-width="2"/>
 
+        <!-- Y Axis: 0 to 500 s -> 240 px (1s = 0.48 px) -->
         <text x="30" y="245" text-anchor="end" font-size="11" fill="#64748b">0</text>
-        <line x1="35" y1="200" x2="580" y2="200" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="205" text-anchor="end" font-size="11" fill="#64748b">300s</text>
-        <line x1="35" y1="160" x2="580" y2="160" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="165" text-anchor="end" font-size="11" fill="#64748b">600s</text>
-        <line x1="35" y1="120" x2="580" y2="120" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="125" text-anchor="end" font-size="11" fill="#64748b">900s</text>
-        <line x1="35" y1="80" x2="580" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="85" text-anchor="end" font-size="11" fill="#64748b">1200s</text>
-        <line x1="35" y1="40" x2="580" y2="40" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="45" text-anchor="end" font-size="11" fill="#64748b">1500s</text>
+        <line x1="35" y1="192" x2="580" y2="192" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="30" y="197" text-anchor="end" font-size="11" fill="#64748b">100s</text>
+        <line x1="35" y1="144" x2="580" y2="144" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="30" y="149" text-anchor="end" font-size="11" fill="#64748b">200s</text>
+        <line x1="35" y1="96" x2="580" y2="96" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="30" y="101" text-anchor="end" font-size="11" fill="#64748b">300s</text>
+        <line x1="35" y1="48" x2="580" y2="48" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="30" y="53" text-anchor="end" font-size="11" fill="#64748b">400s</text>
+        <line x1="35" y1="0" x2="580" y2="0" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="30" y="5" text-anchor="end" font-size="11" fill="#64748b">500s</text>
 
+        <!-- Bar 1: 2M (1.90M feats) | Read=4.06s (2px), FE=17.63s (8px), Train+Eval=76.96s (37px), Total=98.90s (47px) -->
         <g transform="translate(90, 0)">
-            <rect x="0" y="238" width="70" height="2" fill="#3b82f6" fill-opacity="0.85"/>
-            <rect x="0" y="233" width="70" height="5" fill="#8b5cf6" fill-opacity="0.85"/>
-            <rect x="0" y="196" width="70" height="37" fill="#10b981" fill-opacity="0.85" rx="4"/>
-            <text x="35" y="185" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">~330s (5.5m)</text>
-            <text x="35" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">2M Rows</text>
-            <text x="35" y="278" text-anchor="middle" font-size="11" fill="#64748b">[ESTIMATED]</text>
+            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
+            <rect x="0" y="230" width="75" height="8" fill="#8b5cf6"/>
+            <rect x="0" y="193" width="75" height="37" fill="#10b981" rx="3"/>
+            <text x="37" y="182" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">98.9s (1.6m)</text>
+            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">1.90M Feats</text>
+            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5216</text>
         </g>
 
-        <g transform="translate(250, 0)">
-            <rect x="0" y="235" width="70" height="5" fill="#3b82f6" fill-opacity="0.85"/>
-            <rect x="0" y="222" width="70" height="13" fill="#8b5cf6" fill-opacity="0.85"/>
-            <rect x="0" y="133" width="70" height="89" fill="#10b981" fill-opacity="0.85" rx="4"/>
-            <text x="35" y="122" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">~804s (13.4m)</text>
-            <text x="35" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">5M Rows</text>
-            <text x="35" y="278" text-anchor="middle" font-size="11" fill="#64748b">[ESTIMATED]</text>
+        <!-- Bar 2: 5M (4.78M feats) | Read=3.30s (2px), FE=23.91s (11px), Train+Eval=194.11s (93px), Total=221.49s (106px) -->
+        <g transform="translate(255, 0)">
+            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
+            <rect x="0" y="227" width="75" height="11" fill="#8b5cf6"/>
+            <rect x="0" y="134" width="75" height="93" fill="#10b981" rx="3"/>
+            <text x="37" y="123" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">221.5s (3.7m)</text>
+            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">4.78M Feats</text>
+            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5252</text>
         </g>
 
-        <g transform="translate(410, 0)">
-            <rect x="0" y="230" width="70" height="10" fill="#3b82f6" fill-opacity="0.85"/>
-            <rect x="0" y="205" width="70" height="25" fill="#8b5cf6" fill-opacity="0.85"/>
-            <rect x="0" y="31" width="70" height="174" fill="#10b981" fill-opacity="0.85" rx="4"/>
-            <text x="35" y="20" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">~1,568s (26.1m)</text>
-            <text x="35" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">10M Rows</text>
-            <text x="35" y="278" text-anchor="middle" font-size="11" fill="#64748b">Hybrid (Train=Measured)</text>
+        <!-- Bar 3: 10M (9.59M feats) | Read=3.27s (2px), FE=32.26s (15px), Train+Eval=397.67s (191px), Total=433.41s (208px) -->
+        <g transform="translate(420, 0)">
+            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
+            <rect x="0" y="223" width="75" height="15" fill="#8b5cf6"/>
+            <rect x="0" y="32" width="75" height="191" fill="#10b981" rx="3"/>
+            <text x="37" y="21" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">433.4s (7.2m)</text>
+            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">9.59M Feats</text>
+            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5234</text>
         </g>
 
-        <line x1="125" y1="196" x2="445" y2="31" stroke="#ef4444" stroke-width="2" stroke-dasharray="4"/>
+        <line x1="127" y1="193" x2="457" y2="32" stroke="#ef4444" stroke-width="2" stroke-dasharray="4"/>
     </g>
 
-    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Projected O(N) scaling pending live run_pipeline.py execution; 10M RF train (1,295.3s) anchored on Exp 2.</text>
+    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Measured Result: 5.06× rows → 4.38× runtime (sub-linear overhead amortization); RF train = 75%–90% of time.</text>
 </svg>"""
     with open(os.path.join(DOCS_IMG_DIR, "chart3_data_scalability.svg"), "w") as f:
         f.write(svg)
     print("✅ Created chart3_data_scalability.svg")
 
 # ----------------------------------------------------------------------
-# 4. Chart 4: Horizontal Resource Scaling & Speedup (Exp 4) — [ESTIMATED]
+# 4. Chart 4: Horizontal Resource Scaling & Speedup (Exp 4) — [MEASURED]
 # ----------------------------------------------------------------------
 def generate_chart4_scaling():
     svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 4: Horizontal Scaling Projection [ESTIMATED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#b45309" font-weight="600">[ESTIMATED — Amdahl's Law Model, Pending Live Run] 10M Subset | 1 vs 2 vs 3 Workers</text>
+    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 4: Horizontal Scaling on Single Docker Host [MEASURED]</text>
+    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — pipeline_runs.csv] 9.65M Feats | 1W (2C) vs 2W (4C) vs 3W (6 vCPU on 4-CPU Host)</text>
 
-    <!-- Subplot 1: Total Runtime Reduction -->
+    <!-- Subplot 1: Total Runtime (s) -->
     <g transform="translate(60, 100)">
-        <text x="140" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Est. Total Runtime (Minutes)</text>
+        <text x="140" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Measured Runtime (Seconds)</text>
         <line x1="40" y1="240" x2="280" y2="240" stroke="#cbd5e1" stroke-width="2"/>
         
+        <!-- Y Axis: 0 to 600s -> 240px (1s = 0.4px) -->
         <text x="35" y="245" text-anchor="end" font-size="11" fill="#94a3b8">0</text>
         <line x1="40" y1="160" x2="280" y2="160" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="165" text-anchor="end" font-size="11" fill="#94a3b8">20m</text>
+        <text x="35" y="165" text-anchor="end" font-size="11" fill="#94a3b8">200s</text>
         <line x1="40" y1="80" x2="280" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">40m</text>
+        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">400s</text>
 
-        <rect x="65" y="41" width="50" height="199" fill="#ef4444" fill-opacity="0.85" rx="4"/>
-        <text x="90" y="32" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">~49.8 min</text>
+        <!-- 1W: 519.51s -> 208px -> y=32 -->
+        <rect x="65" y="32" width="50" height="208" fill="#f59e0b" rx="4"/>
+        <text x="90" y="23" text-anchor="middle" font-size="12" font-weight="bold" fill="#b45309">519.5s</text>
         <text x="90" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">1 Worker</text>
         <text x="90" y="275" text-anchor="middle" font-size="10" fill="#64748b">(2 Cores)</text>
 
-        <rect x="145" y="136" width="50" height="104" fill="#f59e0b" fill-opacity="0.85" rx="4"/>
-        <text x="170" y="127" text-anchor="middle" font-size="12" font-weight="bold" fill="#b45309">~26.1 min</text>
+        <!-- 2W: 432.02s -> 173px -> y=67 -->
+        <rect x="145" y="67" width="50" height="173" fill="#10b981" rx="4"/>
+        <text x="170" y="58" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">432.0s ★</text>
         <text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">2 Workers</text>
-        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#64748b">(4 Cores)</text>
+        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#047857">(4 Cores Opt)</text>
 
-        <rect x="225" y="166" width="50" height="74" fill="#10b981" fill-opacity="0.85" rx="4"/>
-        <text x="250" y="157" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">~18.5 min</text>
+        <!-- 3W: 527.42s -> 211px -> y=29 -->
+        <rect x="225" y="29" width="50" height="211" fill="#ef4444" rx="4"/>
+        <text x="250" y="20" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">527.4s</text>
         <text x="250" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3 Workers</text>
-        <text x="250" y="275" text-anchor="middle" font-size="10" fill="#64748b">(6 Cores)</text>
+        <text x="250" y="275" text-anchor="middle" font-size="10" fill="#b91c1c">(6 vCPU &gt; 4)</text>
     </g>
 
-    <!-- Subplot 2: Speedup vs Ideal Line -->
+    <!-- Subplot 2: Measured Speedup vs Ideal -->
     <g transform="translate(420, 100)">
-        <text x="160" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Projected Speedup vs. Ideal</text>
+        <text x="160" y="25" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e293b">Measured Speedup vs. Ideal</text>
         <line x1="50" y1="240" x2="290" y2="240" stroke="#cbd5e1" stroke-width="2"/>
         <line x1="50" y1="40" x2="50" y2="240" stroke="#cbd5e1" stroke-width="2"/>
 
+        <!-- Y Axis: 0x to 3.5x -> 200px (1x = 57px) -->
         <text x="42" y="245" text-anchor="end" font-size="11" fill="#94a3b8">0x</text>
         <line x1="50" y1="183" x2="290" y2="183" stroke="#f1f5f9" stroke-width="1"/>
         <text x="42" y="188" text-anchor="end" font-size="11" fill="#94a3b8">1.0x</text>
@@ -255,28 +274,30 @@ def generate_chart4_scaling():
         <line x1="50" y1="69" x2="290" y2="69" stroke="#f1f5f9" stroke-width="1"/>
         <text x="42" y="74" text-anchor="end" font-size="11" fill="#94a3b8">3.0x</text>
 
+        <!-- Ideal Linear -->
         <line x1="80" y1="183" x2="260" y2="69" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"/>
         <text x="270" y="65" font-size="11" fill="#94a3b8">Ideal (3.0×)</text>
 
-        <polyline points="80,183 170,132 260,86" fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="5,3"/>
+        <!-- Actual Measured Speedup: 1W=1.00x (y=183), 2W=1.20x (y=240 - 1.20*57 = 171.6 -> 172), 3W=0.99x (y=184) -->
+        <polyline points="80,183 170,172 260,184" fill="none" stroke="#2563eb" stroke-width="3"/>
         
         <circle cx="80" cy="183" r="6" fill="#2563eb"/>
-        <text x="80" y="170" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1.00×</text>
+        <text x="80" y="169" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">1.00×</text>
         <text x="80" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">1 W</text>
         <text x="80" y="275" text-anchor="middle" font-size="10" fill="#64748b">Baseline</text>
 
-        <circle cx="170" cy="132" r="6" fill="#2563eb"/>
-        <text x="170" y="120" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">~1.90×</text>
+        <circle cx="170" cy="172" r="7" fill="#10b981" stroke="#047857" stroke-width="2"/>
+        <text x="170" y="156" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857">1.20× Peak</text>
         <text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">2 W</text>
-        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#b45309">Est. 95% Eff</text>
+        <text x="170" y="275" text-anchor="middle" font-size="10" fill="#047857">4/4 Host CPUs</text>
 
-        <circle cx="260" cy="86" r="6" fill="#2563eb"/>
-        <text x="260" y="74" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">~2.70×</text>
+        <circle cx="260" cy="184" r="6" fill="#ef4444"/>
+        <text x="260" y="168" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">0.99×</text>
         <text x="260" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">3 W</text>
-        <text x="260" y="275" text-anchor="middle" font-size="10" fill="#b45309">Est. 90% Eff</text>
+        <text x="260" y="275" text-anchor="middle" font-size="10" fill="#b91c1c">Oversubscribed</text>
     </g>
 
-    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Analytical Amdahl projection (s ≈ 5% serial + shuffle overhead), pending live 1/2/3-worker execution.</text>
+    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Key Insight: 2W hits 1.20× peak on the 4-CPU Docker VM; 3W oversubscribes 6 vCPUs onto 4 physical CPUs + adds bridge shuffle.</text>
 </svg>"""
     with open(os.path.join(DOCS_IMG_DIR, "chart4_resource_scaling.svg"), "w") as f:
         f.write(svg)

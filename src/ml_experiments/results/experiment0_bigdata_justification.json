@@ -1,0 +1,104 @@
+{
+  "experiment": "0 - big data justification (pandas single-node vs spark)",
+  "run_at": "2026-12-01T16:59:59",
+  "anchor_scale": "100% Subset",
+  "anchor_rows": 10075199,
+  "results": [
+    {
+      "status": "MEASURED",
+      "scale_label": "1% Subset",
+      "rows": 100751,
+      "df_ram_mb": 36.9,
+      "peak_rss_mb": 360.1,
+      "load_time_s": 0.25,
+      "agg_time_s": 0.01,
+      "window_sort_time_s": 0.56,
+      "total_time_s": 0.81,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "MEASURED",
+      "scale_label": "5% Subset",
+      "rows": 503759,
+      "df_ram_mb": 179.0,
+      "peak_rss_mb": 418.1,
+      "load_time_s": 0.38,
+      "agg_time_s": 0.02,
+      "window_sort_time_s": 1.52,
+      "total_time_s": 1.92,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "MEASURED",
+      "scale_label": "10% Subset",
+      "rows": 1007519,
+      "df_ram_mb": 355.3,
+      "peak_rss_mb": 588.3,
+      "load_time_s": 0.19,
+      "agg_time_s": 0.02,
+      "window_sort_time_s": 1.65,
+      "total_time_s": 1.86,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "MEASURED",
+      "scale_label": "25% Subset",
+      "rows": 2518799,
+      "df_ram_mb": 886.9,
+      "peak_rss_mb": 907.9,
+      "load_time_s": 0.58,
+      "agg_time_s": 0.04,
+      "window_sort_time_s": 2.49,
+      "total_time_s": 3.11,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "MEASURED",
+      "scale_label": "50% Subset",
+      "rows": 5037599,
+      "df_ram_mb": 1776.3,
+      "peak_rss_mb": 1485.6,
+      "load_time_s": 0.67,
+      "agg_time_s": 0.23,
+      "window_sort_time_s": 4.51,
+      "total_time_s": 5.41,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "MEASURED",
+      "scale_label": "100% Subset",
+      "rows": 10075199,
+      "df_ram_mb": 3552.6,
+      "peak_rss_mb": 2925.1,
+      "load_time_s": 1.7,
+      "agg_time_s": 0.19,
+      "window_sort_time_s": 11.84,
+      "total_time_s": 13.72,
+      "note": "Completed in single-node Pandas"
+    },
+    {
+      "status": "ESTIMATED",
+      "scale_label": "Full 125.5M (Joined)",
+      "rows": 125497040,
+      "df_ram_mb": 44251.3,
+      "peak_rss_mb": 36435.2,
+      "load_time_s": 21.18,
+      "agg_time_s": 2.37,
+      "window_sort_time_s": 147.48,
+      "total_time_s": 171.02,
+      "note": "Linear 12.46x extrapolation from 100% Subset: ~43.2 GB DF / ~35.6 GB Peak RSS (OOM on 16GB host)."
+    },
+    {
+      "status": "ESTIMATED",
+      "scale_label": "Full 125.5M + FE + Sort",
+      "rows": 120250000,
+      "df_ram_mb": 64164.4,
+      "peak_rss_mb": 52831.0,
+      "load_time_s": 21.18,
+      "agg_time_s": 3.43,
+      "window_sort_time_s": 213.85,
+      "total_time_s": 247.98,
+      "note": "Post-FE (+10 lag/rolling/calendar cols, 1.45x width): ~62.7 GB DF / ~51.6 GB Peak RSS (Requires distributed Spark)."
+    }
+  ]
+}

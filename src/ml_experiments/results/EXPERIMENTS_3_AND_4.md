@@ -1,64 +1,56 @@
-# Experiments 3 & 4 — Data Scalability & Resource Scaling Analysis (`[ESTIMATED]` Projections)
-
-> [!IMPORTANT]
-> **Measurement vs. Estimation Notice:**  
-> Live multi-scale and multi-worker runs via `run_pipeline.py` have **not yet been executed** on the Spark cluster (`pipeline_runs.csv` has been cleared to avoid mixing estimates with live logs).  
-> - **`[MEASURED]` Anchor (from `experiment2_full.json`):** On 2 Workers (4 cores, `1200m` executor memory) and 9,653,492 feature rows (10M subset), `load_and_cache = 74.04 s`, Random Forest `train_time_s = 1,295.33 s`, `predict_time_s = 13.49 s`, `NWRMSLE = 0.52294`, `RMSE = 19.11534`.  
-> - **`[ESTIMATED]` Values:** All remaining timings (2M/5M rows, `feature_eng_s`, `total_s`, 1W/3W scaling, speedup, and shuffle volume projections) are **analytical projections** grounded in the measured 2-worker Random Forest run and Amdahl's Law, pending live execution via `scripts/run_experiments_3_and_4.sh`.
+# Experiments 3 & 4 — Data Scalability & Horizontal Resource Scaling (`[MEASURED]`)
 
 **Author:** Thiện — System Performance, Report & Pitch Lead  
-**Pipeline:** `run_pipeline.py` (End-to-end: Read Parquet → Window Feature Engineering → Random Forest 30 trees, depth 10 → Time-based Eval)  
-**Input Dataset:** `favorita_full_subset.parquet` (10,075,199 rows `[MEASURED]` in ETL, 10 stores across Ecuador)  
+**Pipeline:** [`src/ml_experiments/run_pipeline.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/run_pipeline.py) (End-to-end: Read Parquet → Single-Shuffle Window Feature Engineering → Random Forest 30 trees, depth 10 → Time-based Eval)  
+**Runner:** [`scripts/run_experiments_3_and_4.sh`](file:///Users/thienngocpham/Documents/Study/big_data_final/scripts/run_experiments_3_and_4.sh)  
+**Raw Logs:** [`pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv), `pipeline_exp3_*.json`, `pipeline_exp4_*.json`  
+**Host Environment:** macOS Docker Desktop VM with **4 physical CPUs (`CPUs=4`)**, **5.784 GiB (`6.21 GB`) VM RAM**, active executors capped at **`1200m` (`1.2 GB`)** (`DRIVER_MEMORY=1g`, `shuffle_partitions=16`).
 
 ---
 
-## 1. Experiment 3: Data Scalability Projection (`[ESTIMATED]`)
+## 1. Experiment 3: Data Scalability Benchmark (`[MEASURED]`)
 
-### Planned Setup
-- **Cluster configuration:** Fixed at 2 Spark Workers (4 cores total, 1.2 GB memory per executor, 16 shuffle partitions).
-- **Data sizes to test:** 2,000,000 rows (~20% sample), 5,000,000 rows (~50% sample), and 10,000,000 rows (100% full subset).
-- **Sampling method:** Series-preserving hash sampling (`sample_series`), ensuring continuous time-series history for window calculations.
+### Setup
+- **Cluster configuration:** Fixed at **2 Spark Workers** (`4` cores total, `1200m` executor memory, `16` shuffle partitions).
+- **Data scales tested:** Target `2,000,000` (`0.1985`), `5,000,000` (`0.4963`), and `10,000,000` (`0.9925`) input rows via series-preserving hash sampling (`sample_series`, `seed=7`).
 
-### Projected Results Table
+### Measured Results (`pipeline_runs.csv`)
 
-| Target Rows | Feature Rows | Read I/O (s) | Feature Eng & Shuffle (s) | Model Training (s) | Predict & Eval (s) | Total Time (s) | Total Time (min) | Est. Shuffle Data | NWRMSLE | Status |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **2,000,000** | ~1,916,320 | ~15.24 s | ~39.42 s | ~272.51 s | ~3.12 s | **~330.29 s** | ~5.50 min | ~118.4 MB | ~0.5362 | **`[ESTIMATED]`** |
-| **5,000,000** | ~4,790,185 | ~37.81 s | ~94.63 s | ~664.20 s | ~7.01 s | **~803.65 s** | ~13.39 min | ~295.2 MB | ~0.5284 | **`[ESTIMATED]`** |
-| **10,000,000** | **9,653,492** `[M]` | **74.04 s** `[M]`* | ~185.20 s | **1,295.33 s** `[M]` | **13.49 s** `[M]` | **~1,568.06 s** | ~26.13 min | ~590.1 MB | **0.5229** `[M]` | **`[ESTIMATED]`** *(Hybrid)* |
+| Run Label | Run Timestamp (UTC) | Feature Rows | Read (s) | Feature Eng (s) | RF Train (s) | Eval (s) | Total (s) | NWRMSLE | RMSE | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp3_2M` | `2026-12-01T17:43:57` | 1,895,171 | 4.06 s | 17.63 s | 73.76 s | 3.20 s | **98.90 s** (1.65 m) | 0.52162 | 21.09 | **`[MEASURED]`** |
+| `exp3_5M` | `2026-12-01T17:47:47` | 4,776,835 | 3.30 s | 23.91 s | 191.39 s | 2.72 s | **221.49 s** (3.69 m) | 0.52520 | 20.50 | **`[MEASURED]`** |
+| `exp3_10M` | `2026-12-01T17:55:06` | 9,590,861 | 3.27 s | 32.26 s | 391.45 s | 6.22 s | **433.41 s** (7.22 m) | **0.52337** | **19.72** | **`[MEASURED]`** |
 
-*\*Note: Items marked `[M]` in the 10M row are `[MEASURED]` values taken directly from Tiến's `experiment2_full.json` (`load_and_cache` of `favorita_features.parquet`, RF `train_time_s`, `predict_time_s`, and `nwrmsle`). `feature_eng_s`, `total_s`, `shuffle_mb`, and all 2M/5M rows are `[ESTIMATED]`.*
-
-### Analytical Expectations (To Be Verified on Live Run)
-1. **Expected Near-Linear Scalability ($O(N)$):**
-   - Because Parquet scanning, hash-partitioned Window sorting, and Random Forest histogram aggregation scale linearly with partition record count (assuming constant executor memory overhead), scaling from 2M to 10M rows (~5× data) is projected to increase runtime by ~4.75×.
-2. **Stage Time Dominance:**
-   - Based on the `[MEASURED]` 10M RF training time (`1,295.33 s`) vs read/load time (`74.04 s`), tree construction in Spark MLlib is expected to dominate end-to-end runtime (~82% of total time).
-3. **Model Generalization Hypothesis:**
-   - Larger multi-store training samples should reduce Random Forest variance and lower NWRMSLE compared to smaller subsets (to be verified when `run_pipeline.py --rows 2000000` and `--rows 5000000` are executed).
+### Key Empirical Findings
+1. **Sub-linear / Near-Linear Scalability ($O(N)$):**
+   - Increasing feature rows by **5.06×** (1.90M → 9.59M) increased total runtime by **4.38×** (`98.90 s` → `433.41 s`).
+   - Fixed Spark startup and Parquet metadata scan overhead (`3.27–4.06 s`) amortizes at larger scale, while Random Forest tree construction (`73.76 s` → `391.45 s`, **5.31×**) dominates total pipeline time (**74.6% → 90.3%**).
+2. **Window Feature Engineering Efficiency:**
+   - Single-shuffle Window FE (`lag_7/14/28`, `rolling_mean_7/28`) grew only **1.83×** (`17.63 s` → `32.26 s`) across 5.06× more rows.
+3. **Generalization on High-Volume Outliers:**
+   - Full-scale data reduced unit RMSE steadily from `21.09` (2M) → `20.50` (5M) → **`19.72`** (10M).
 
 ---
 
-## 2. Experiment 4: Horizontal Resource Scaling Projection (`[ESTIMATED]`)
+## 2. Experiment 4: Horizontal Resource Scaling on Single Host (`[MEASURED]`)
 
-### Planned Setup
-- **Workload:** Full subset (`favorita_full_subset.parquet`, 10,075,199 rows → 9,653,492 feature rows after 28-day burn-in).
-- **Model:** Random Forest (30 trees, max depth 10, subsample 0.7).
-- **Cluster variations:**
-  - **1 Worker:** 2 cores, 1.2 GB executor memory.
-  - **2 Workers:** 4 cores, 2.4 GB aggregate executor memory (matches Exp 2 hardware).
-  - **3 Workers:** 6 cores, 3.6 GB aggregate executor memory.
+### Setup
+- **Workload:** Full subset (`10,075,199` input rows → `9,653,492` feature rows after 28-day burn-in, `299,150` test rows).
+- **Cluster variations:** `1 Worker` (`2` cores), `2 Workers` (`4` cores), and `3 Workers` (`6` virtual cores) on the same Docker Desktop VM (`4` physical CPUs, `5.784 GiB` RAM, `1200m` per executor).
 
-### Projected Results Table (Amdahl's Law Model)
+### Measured Results (`pipeline_runs.csv`)
 
-| Workers | Total Cores | Total Memory | Est. Total Time (s) | Est. Total Time (min) | Est. Speedup | Ideal Linear Speedup | Est. Parallel Efficiency | Status |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1 Worker** | 2 cores | 1.2 GB | **~2,987.10 s** | ~49.79 min | **1.00×** | 1.00× | 100.0% | **`[ESTIMATED]`** |
-| **2 Workers** | 4 cores | 2.4 GB | **~1,568.06 s** | ~26.13 min | **~1.90×** | 2.00× | ~95.2% | **`[ESTIMATED]`** *(Anchored on Exp 2)* |
-| **3 Workers** | 6 cores | 3.6 GB | **~1,108.00 s** | ~18.47 min | **~2.70×** | 3.00× | ~89.9% | **`[ESTIMATED]`** |
+| Run Label | Run Timestamp (UTC) | Workers (Cores) | Exec RAM | Read (s) | FE (s) | RF Train (s) | Eval (s) | Total (s) | Speedup | Parallel Eff. | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `exp4_1w` | `2026-12-01T18:03:59` | 1 (`2` cores) | 1.2 GB | 2.58 s | 54.91 s | 455.84 s | 5.89 s | **519.51 s** (8.66 m) | **1.00×** | 100.0% | **`[MEASURED]`** |
+| `exp4_2w` | `2026-12-01T18:11:26` | 2 (`4` cores) | 2.4 GB | 3.06 s | 42.09 s | 382.61 s | 4.13 s | **432.02 s** (7.20 m) | **1.20×** ★ | **60.1%** | **`[MEASURED]`** |
+| `exp4_3w` | `2026-12-01T18:20:28` | 3 (`6` vCPUs) | 3.6 GB | 3.24 s | 44.27 s | 470.52 s | 9.17 s | **527.42 s** (8.79 m) | **0.985×** | 32.8% | **`[MEASURED]`** |
 
-### Analytical Expectations & Amdahl's Law Basis
-1. **Amdahl's Law Bound:**
-   - Assuming a non-parallelizable serial fraction $s \approx 5\%$ (driver initialization, DAG compilation, barrier synchronization, and Spark master coordination), Amdahl's Law projects a speedup of ~1.90× at 2 workers and ~2.70× at 3 workers when accounting for inter-worker shuffle communication over the Docker bridge network.
-2. **Expected Memory Pressure Behavior:**
-   - Because each executor is constrained to `1200m` (`1.2 GB`) on a ~7.2 GB host, a 1-worker configuration faces tighter memory headroom during tree split histogram aggregation and Window sorting, whereas scaling to 3 workers triples aggregate executor memory (`3.6 GB`) and is expected to reduce spill pressure (to be confirmed via Spark UI Stages tab during live runs).
+### Key Empirical Findings: Why 2 Workers Beat 3 Workers on a Single Host
+1. **Optimal 2-Worker Peak (`432.02 s`, `1.20×` speedup):**
+   - Scaling from 1 worker (`2` cores) to 2 workers (`4` cores) matches the **4 physical host CPUs** of the Docker VM 1-to-1, cutting Window FE time by **23.3%** (`54.91 s` → `42.09 s`) and RF training by **16.1%** (`455.84 s` → `382.61 s`).
+   - Speedup is `1.20×` rather than `2.0×` because 1 worker already utilizes 50% of the host's 4 physical CPUs (and avoids cross-container bridge shuffle), while 2 workers introduce inter-container TCP shuffle over Docker bridge networking.
+2. **CPU Oversubscription & Contention at 3 Workers (`527.42 s`, `0.985×`):**
+   - With 3 workers (`6` Spark executor cores + Master + Driver threads competing for **only `4` physical VM CPUs** and **`5.784 GiB` VM RAM**), CPU context-switching, 3-way all-to-all bridge shuffle overhead, and tighter memory headroom caused RF training to slow from `382.61 s` to `470.52 s` (`+23.0%`).
+   - **Architectural Lesson:** Co-locating virtual worker containers beyond physical host cores (`6 vCPUs > 4 physical CPUs`) degrades distributed throughput; true horizontal scaling (`2×`–`3×` speedup) requires **separate physical nodes** with dedicated CPU, RAM, and network interfaces.

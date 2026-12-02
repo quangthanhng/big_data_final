@@ -1,0 +1,9 @@
+status,scale_label,rows,df_ram_mb,peak_rss_mb,load_time_s,agg_time_s,window_sort_time_s,total_time_s,note
+MEASURED,1% Subset,100751,36.9,360.1,0.25,0.01,0.56,0.81,Completed in single-node Pandas
+MEASURED,5% Subset,503759,179.0,418.1,0.38,0.02,1.52,1.92,Completed in single-node Pandas
+MEASURED,10% Subset,1007519,355.3,588.3,0.19,0.02,1.65,1.86,Completed in single-node Pandas
+MEASURED,25% Subset,2518799,886.9,907.9,0.58,0.04,2.49,3.11,Completed in single-node Pandas
+MEASURED,50% Subset,5037599,1776.3,1485.6,0.67,0.23,4.51,5.41,Completed in single-node Pandas
+MEASURED,100% Subset,10075199,3552.6,2925.1,1.7,0.19,11.84,13.72,Completed in single-node Pandas
+ESTIMATED,Full 125.5M (Joined),125497040,44251.3,36435.2,21.18,2.37,147.48,171.02,Linear 12.46x extrapolation from 100% Subset: ~43.2 GB DF / ~35.6 GB Peak RSS (OOM on 16GB host).
+ESTIMATED,Full 125.5M + FE + Sort,120250000,64164.4,52831.0,21.18,3.43,213.85,247.98,"Post-FE (+10 lag/rolling/calendar cols, 1.45x width): ~62.7 GB DF / ~51.6 GB Peak RSS (Requires distributed Spark)."

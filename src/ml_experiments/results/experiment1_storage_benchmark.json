@@ -1,0 +1,79 @@
+{
+  "experiment": "1 - storage & query performance benchmark (csv vs parquet)",
+  "status": "MEASURED",
+  "run_at": "2026-12-01T16:39:57",
+  "rows": 10075199,
+  "cluster": {
+    "master": "spark://spark-master:7077",
+    "spark_version": "3.5.0",
+    "executors": 3,
+    "executor_cores": 2,
+    "executor_memory": "1200m",
+    "driver_memory": "1g",
+    "shuffle_partitions": 16
+  },
+  "storage": {
+    "csv_data_mb": 933.85,
+    "csv_total_dir_mb": 941.15,
+    "parquet_data_mb": 143.1,
+    "parquet_total_dir_mb": 144.22,
+    "reduction_pct": 84.68,
+    "compression_ratio": 0.1532
+  },
+  "query_a_full_scan": {
+    "csv": {
+      "runs_s": [
+        16.22,
+        14.6,
+        24.22
+      ],
+      "min_s": 14.6,
+      "median_s": 16.22,
+      "max_s": 24.22,
+      "mean_s": 18.35,
+      "rows_returned": 316
+    },
+    "parquet": {
+      "runs_s": [
+        1.35,
+        0.99,
+        1.09
+      ],
+      "min_s": 0.99,
+      "median_s": 1.09,
+      "max_s": 1.35,
+      "mean_s": 1.14,
+      "rows_returned": 316
+    },
+    "speedup_median": 14.88,
+    "speedup_min": 14.75
+  },
+  "query_b_filtered_scan": {
+    "csv": {
+      "runs_s": [
+        16.75,
+        11.57,
+        13.14
+      ],
+      "min_s": 11.57,
+      "median_s": 13.14,
+      "max_s": 16.75,
+      "mean_s": 13.82,
+      "rows_returned": 10
+    },
+    "parquet": {
+      "runs_s": [
+        1.01,
+        0.41,
+        0.46
+      ],
+      "min_s": 0.41,
+      "median_s": 0.46,
+      "max_s": 1.01,
+      "mean_s": 0.63,
+      "rows_returned": 10
+    },
+    "speedup_median": 28.57,
+    "speedup_min": 28.22
+  }
+}
