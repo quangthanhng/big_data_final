@@ -18,7 +18,7 @@ In strict compliance with course evaluation guidelines, every numerical figure i
   - **EDA & 5V Counts** ([`src/etl/01_eda.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/01_eda.ipynb)): 125,497,040 `train.csv` rows, 54 stores, 4,100 items, 7,795 negative sales, 21,657,651 null `onpromotion` rows, 43 null oil days.
   - **ETL Subset Filtering & Join** ([`src/etl/02_subset_and_join.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/02_subset_and_join.ipynb)): 10,075,199 rows (`favorita_full_subset.parquet`).
   - **Feature Engineering Output** ([`src/ml_experiments/results/EXPERIMENT2.md`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/EXPERIMENT2.md)): 9,653,492 feature rows (9,354,342 train / 299,150 test).
-  - **Experiment 0 Subset Profiling** ([`src/etl/experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv)): Real Pandas memory & timing across 1%–100% of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows; 100% takes `3,552.6 MB` DF RAM / `2,925.1 MB` Peak RSS in `13.72 s`).
+  - **Experiment 0 Subset & Post-FE Profiling** ([`experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv), [`features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py)): Real Pandas memory & timing across 1%–100% of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows; 100% takes `3,552.6 MB` DF RAM / `2,925.1 MB` Peak RSS in `13.72 s`), plus direct measurement of `favorita_features.parquet` (`9,653,492` rows × `27` cols = `210.74 MB` on disk, `4,310.2 MB` Pandas Deep RAM, `3,434.0 MB` load-only Peak RSS).
   - **Experiment 1 Storage & Query Benchmark** ([`src/ml_experiments/results/experiment1_storage_benchmark.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment1_storage_benchmark.json)): Uncompressed CSV (`933.85 MB`) vs. Snappy Parquet (`143.10 MB`, ↓ **84.68%**), Query A full scan (`16.22 s` vs. `1.09 s` median, **14.88×** speedup), and Query B filtered scan (`13.14 s` vs. `0.46 s` median, **28.57×** speedup) across 3 workers (`1200m` executors).
   - **Experiment 2 Model Benchmarks** ([`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json)): Parquet feature load/cache time (`74.04 s`), training/prediction times, NWRMSLE, RMSLE, RMSE, MAE, and feature importances for Baseline, Ridge Linear Regression, Random Forest, and GBT on 2 workers × 2 cores (`1200m` executor memory).
   - **Experiment 3 & 4 End-to-End Scalability Benchmarks** ([`src/ml_experiments/results/pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv)): Live multi-scale (`2M`/`5M`/`10M` on 2 workers) and multi-worker (`1`/`2`/`3` workers on full 10.07M subset) Random Forest pipeline runs executed on macOS Docker Desktop (`4` VM CPUs, `5.784 GiB` VM RAM, `1200m` executors).
@@ -54,39 +54,57 @@ In this project, we architect, implement, and evaluate an end-to-end distributed
 
 ---
 
-## 1. Problem Statement & 5V Big Data Characterization (`[MEASURED]`)
+## 1. Problem Statement & Operational 5V Implications (`[MEASURED]`)
 
 Corporación Favorita is one of Ecuador's largest supermarket chains. Under-forecasting leads to stockouts and lost revenue, while over-forecasting causes perishable food waste. We formulate the problem as **Tabular Time-Series Regression**: predicting daily `unit_sales` for each `(store_nbr, item_nbr, date)` tuple.
 
 ```mermaid
 graph TD
-    subgraph 5V["5V Big Data Analysis of Corporación Favorita [MEASURED in 01_eda.ipynb]"]
-        V1["Volume: 125,497,040 POS rows (4.7 GB raw train.csv) + 5 auxiliary tables"]
-        V2["Variety: 33 product families, 4,100 items, 54 stores in 22 cities, oil & holiday tables"]
-        V3["Velocity: Daily POS granularity from 2013-01-01 to 2017-08-15"]
-        V4["Veracity: 7,795 negative returns; 21,657,651 null onpromotion; 43 missing oil days"]
-        V5["Value: Prevents stockouts & perishable spoilage via NWRMSLE-weighted forecasting"]
+    subgraph 5V["5V Characteristics & Architectural Consequences [MEASURED in 01_eda.ipynb]"]
+        V1["Volume: 125,497,040 POS rows (5.00 GB train.csv / 5.17 GB raw dir) -> OOM after 6-table join + FE"]
+        V2["Variety: 6 relational tables (33 families, 4,100 items, 54 stores, oil, holidays) -> Multi-key joins"]
+        V3["Velocity: 1,688 daily snapshots (2013-01-01 to 2017-08-15) -> Calendar-range Window shuffles"]
+        V4["Veracity: 7,795 returns; 21.66M null promotions; 43 null oil days; sparse rows -> Imputation & rangeBetween"]
+        V5["Value: Minimize NWRMSLE (1.25x perishable weight) via distributed RF vs. baseline"]
     end
 ```
 
-### Empirical 5V Counts (Measured via PySpark in `01_eda.ipynb`):
-- **Volume:** `train.csv` has **125,497,040 rows** (~4.7 GB), joined with `stores.csv` (54), `items.csv` (4,100), `transactions.csv` (83,488), `oil.csv` (1,218), and `holidays_events.csv` (350).
-- **Variety:** 33 product families, 22 cities, 5 store types (`A`–`E`), 17 clusters, daily WTI crude oil prices, and national/local holidays.
-- **Velocity:** Daily Point-of-Sale (POS) records spanning **2013-01-01 to 2017-08-15**.
-- **Veracity:**
-  - **7,795** records (0.006%) with `unit_sales < 0` (customer returns).
-  - **21,657,651** records (17.257%) with `onpromotion = NULL` (concentrated before April 2014).
-  - **43** days of missing crude oil prices (`dcoilwtico = NULL`) on weekends/holidays.
-  - **Sparsity:** Only days with recorded sales appear in `train.csv`.
-- **Value:** Optimizing inventory replenishment, particularly for `perishable` goods weighted `1.25×` in NWRMSLE.
+### Empirical Dataset & 5V Architecture Drivers (`[MEASURED]` via PySpark & Disk Audit):
+- **Volume (`5.17 GB` Decimal / `4.81 GiB` Binary Raw Corpus):** `train.csv` holds **125,497,040 rows × 6 cols** (`4,997,452,288 bytes` ≈ `5.00 GB` / `4.65 GiB`), accompanied by `stores.csv` (`54` rows, `1.4 KB`), `items.csv` (`4,100` rows, `99 KB`), `transactions.csv` (`83,488` rows, `1.5 MB`), `oil.csv` (`1,218` rows, `20 KB`), `holidays_events.csv` (`350` rows, `22 KB`), `test.csv` (`120 MB`), and `sample_submission.csv` (`39 MB`)—totaling **`5,165,759,650 bytes` (`~5.17 GB` decimal / `4.81 GiB`)**. Joining and expanding schema from 6 → 27 columns multiplies RAM footprint more than `10×` over compressed CSV size.
+- **Variety (Heterogeneous Schema Fusion):** Combining transactional POS logs with static master tables (`33` families, `22` cities, `5` store formats `A`–`E`, `17` clusters) and daily exogenous series (WTI crude oil prices, transferred/local holidays) expands row width from **6 → 17 → 27 columns**.
+- **Velocity & Temporal Continuity:** Daily transactions span **2013-01-01 to 2017-08-15** (`1,688` days), forcing strictly chronological train/test splits and preventing random shuffling that leaks future prices/promotions.
+- **Veracity & Sparsity Constraints (Why Simple Rolling Fails):**
+  - **7,795** records (`0.006%`) carry `unit_sales < 0` (clamped to `0.0`); **21,657,651** records (`17.257%`) have `onpromotion = NULL` prior to April 2014; **43** weekend/holiday rows lack `dcoilwtico` (forward/back-filled).
+  - **Missing-Day Sparsity:** Only positive-activity `(date, store_nbr, item_nbr)` days exist in `train.csv`, so naive row-based lags (`F.lag(col, 7)`) misalign dates and require calendar-indexed `Window.rangeBetween(-k, -k)` over explicit `day_idx`.
+- **Value:** Reducing stockouts and spoilage weighted `1.25×` for `perishable` goods under the Kaggle **NWRMSLE** metric.
 
 ---
 
-## 2. Experiment 0: Big Data Justification & Single-Node Limitations (`[MEASURED]` + `[ESTIMATED]`, Criteria A1)
+## 2. Dataset & Big Data Justification: Experiment 0 & Post-FE Memory Analysis (`[MEASURED]` + `[ESTIMATED]`, Criteria A1)
 
-To evaluate objectively when Apache Spark becomes strictly necessary, we executed [`src/etl/experiment0_bigdata_justification.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment0_bigdata_justification.py) in isolated subprocesses across 1% to 100% of `favorita_full_subset.parquet` (10,075,199 rows). Each run measured DataFrame deep memory (`df.memory_usage(deep=True)`), process Peak OS RSS (`resource.getrusage`), Parquet read latency, GroupBy latency, and single-column `sort_values` + `rolling(7)` latency. Results are saved in [`src/ml_experiments/results/experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv).
+Rather than asserting Big Data need purely from raw CSV file size (`5.17 GB`), we quantify **exactly how much RAM and disk space each pipeline stage consumes** using empirical single-node measurements (`[MEASURED]`) combined with explicit schema-aware extrapolation (`[ESTIMATED]`).
 
-### 2.1. Measured Single-Node Pandas Scaling & Full-Dataset Extrapolation
+### 2.1. Measurement & Extrapolation Methodology
+1. **Isolated Subprocess Profiling (`[MEASURED]` — Joined Subset):** [`src/etl/experiment0_bigdata_justification.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment0_bigdata_justification.py) reads `1%`, `5%`, `10%`, `25%`, `50%`, and `100%` of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows, `17` cols) into fresh Python subprocesses via `pyarrow.ParquetDataset`, timing: (a) Parquet load, (b) `groupby("store_nbr")` aggregation, and (c) `sort_values(["store_nbr", "item_nbr", "date"]) + rolling(7).mean()`. Memory is logged via `df.memory_usage(deep=True)` (`DF Deep RAM`) and OS `resource.getrusage(RUSAGE_SELF).ru_maxrss` (`Peak OS RSS`), saved in [`experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv) and [`experiment0_bigdata_justification.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.json).
+   - *Measurement nuance:* At `100%` (`10.075M` rows), Pandas `DF Deep RAM` (`3,552.6 MB`) exceeds `Peak OS RSS` (`2,925.1 MB`) because `deep=True` sums per-element Python object headers across string columns (`city`, `state`, `family`, `store_type`, `holiday_type`), whereas OS `ru_maxrss` reflects shared/interned physical memory pages and PyArrow zero-copy buffer reuse.
+2. **Direct Post-Feature-Engineering Measurement (`[MEASURED]` — `27` Cols):** Running [`src/ml_experiments/features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py) on the live 3-worker Spark cluster generated `favorita_features.parquet` (**`9,653,492` rows × `27` cols** across `16` Snappy Parquet files after dropping the 28-day burn-in window = `95.81%` row retention). Measuring this artifact directly gives **`210.74 MB`** Parquet data (`212.39 MB` directory), **`4,310.2 MB`** Pandas Deep DF RAM, and **`3,434.0 MB`** load-only Peak OS RSS (`2.77 s` read, before sort or model training copies).
+3. **Extrapolation Formulas to Full `125.5M` Dataset (`[ESTIMATED]`):**
+   - **Row scale factor (`10.075M → 125.5M`):** $k = 125,497,040 / 10,075,199 = \mathbf{12.456\times}$.
+   - **Full Joined (`125.5M × 17 cols`):** Linearly scales 100% Subset `[MEASURED]` disk (`933.85 MB` CSV; `143.10 MB` Parquet), Pandas Deep RAM (`3,552.6 MB × 12.456 = 44,251.3 MB`), and Peak RSS (`2,925.1 MB × 12.456 = 36,435.2 MB`).
+   - **Full Post-FE (`~120.25M` rows at `95.8%` retention × `27` cols, scaling factor $k_{\text{fe}} = 120.25\text{M} / 9.653\text{M} = 12.457\times$):**
+     - *Conservative Load-Only Floor (scaled from measured `favorita_features.parquet`):* Parquet disk scales to **`~2,625 MiB` (`~2.56 GiB` / `~2.63 GB`)** (`210.74 MiB × 12.457`), Pandas Deep RAM reaches **`~53,691 MiB` (`52.4 GiB`)**, and load-only Peak RSS reaches **`~42,776 MiB` (`41.8 GiB`)** just to materialize the engineered table in memory.
+     - *Working-Set with Sort/Shuffle Buffers (`1.45×` model in Exp 0 JSON):* Accounting for the `+10` `float64`/`int32` features (`+45%` schema width factor) and non-in-place sort/window buffers drives working-set estimates to **`~64,164.4 MiB` (`62.7 GiB`) DF Deep RAM / `~52,831.0 MiB` (`51.6 GiB`) Peak OS RSS**.
+
+### 2.2. Pipeline Stage Footprint Progression (`[MEASURED]` vs. `[ESTIMATED]`)
+
+| Pipeline Stage | Columns | 10-Store Subset (`[MEASURED]`) | Full 54-Store `125.5M` Network (`[ESTIMATED]` unless noted) | Single-Node Verdict |
+| :--- | :---: | :--- | :--- | :--- |
+| **1. Raw `train.csv` (+5 aux CSVs)** | 6 *(train)* | — *(filtered in Spark)* | **`125,497,040`** rows; **`5.00 GB` (`4.65 GiB`)** `train.csv` / **`5.17 GB` (`4.81 GiB`)** raw dir **`[MEASURED]`** | Fits on disk; slow full CSV parse |
+| **2. Joined Table (`favorita_full_subset`)** | 17 | **`10,075,199`** rows; **`933.85 MiB`** CSV / **`143.10 MiB`** Parquet; **`3,552.6 MiB`** DF / **`2,925.1 MiB`** Peak RSS **`[MEASURED]`** | `125,497,040` rows; **`~11.4 GiB`** CSV / **`~1.74 GiB`** Parquet; **`~44,251 MiB` (`43.2 GiB`)** DF / **`~36,435 MiB` (`35.6 GiB`)** Peak RSS **`[ESTIMATED]`** | Exceeds 16–32 GB laptop RAM |
+| **3. Post-FE Load-Only (`favorita_features`)** | 27 | **`9,653,492`** rows; **`210.74 MiB`** Parquet (`+47.3%`); **`4,310.2 MiB`** DF / **`3,434.0 MiB`** load Peak RSS **`[MEASURED]`** | `~120,250,000` rows; **`~2.56 GiB`** Parquet; **`~53,691 MiB` (`52.4 GiB`)** DF / **`~42,776 MiB` (`41.8 GiB`)** load RSS **`[ESTIMATED]`** | Immediate OOM on load (`>32 GB`) |
+| **4. Post-FE + Sort/Window (`1.45×` Exp 0)** | 27 | Included above (`+sort/rolling` on pre-FE: `13.72 s`) | `~120,250,000` rows; **`~64,164 MiB` (`62.7 GiB`)** DF / **`~52,831 MiB` (`51.6 GiB`)** Peak RSS **`[ESTIMATED]`** | OOM crash without out-of-core spill |
+
+### 2.3. Single-Node Pandas Scaling Benchmark (`[MEASURED]` 1%–100% + `[ESTIMATED]` 125.5M)
 
 | Dataset Scale | Row Count | DF Deep RAM (MB) | Peak OS RSS (MB) | Load (s) | GroupBy (s) | Sort+Rolling (s) | Total (s) | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -95,16 +113,18 @@ To evaluate objectively when Apache Spark becomes strictly necessary, we execute
 | **10% Subset** | 1,007,519 | 355.3 MB | 588.3 MB | 0.19 s | 0.02 s | 1.65 s | 1.86 s | **`[MEASURED]`** |
 | **25% Subset** | 2,518,799 | 886.9 MB | 907.9 MB | 0.58 s | 0.04 s | 2.49 s | 3.11 s | **`[MEASURED]`** |
 | **50% Subset** | 5,037,599 | 1,776.3 MB | 1,485.6 MB | 0.67 s | 0.23 s | 4.51 s | 5.41 s | **`[MEASURED]`** |
-| **100% Subset** | **10,075,199** | **3,552.6 MB** | **2,925.1 MB** | **1.70 s** | **0.19 s** | **11.84 s** | **13.72 s** | **`[MEASURED]`** |
-| **Full 125.5M (Joined)** | 125,497,040 | ~44,251.3 MB (~43.2 GB) | ~36,435.2 MB (~35.6 GB) | ~21.18 s | ~2.37 s | ~147.48 s | ~171.02 s | **`[ESTIMATED]`** |
-| **Full 125.5M + FE + Sort** | ~120,250,000 | **~64,164.4 MB (~62.7 GB)** | **~52,831.0 MB (~51.6 GB)** | ~21.18 s | ~3.43 s | ~213.85 s | ~247.98 s | **`[ESTIMATED]`** |
+| **100% Subset (Joined)** | **10,075,199** | **3,552.6 MB** | **2,925.1 MB** | **1.70 s** | **0.19 s** | **11.84 s** | **13.72 s** | **`[MEASURED]`** |
+| **100% Subset (Post-FE Load)** | **9,653,492** | **4,310.2 MB** | **3,434.0 MB** | **2.77 s** | — | — | — | **`[MEASURED]`** |
+| **Full 125.5M (Joined)** | 125,497,040 | ~44,251.3 MB (~43.2 GiB) | ~36,435.2 MB (~35.6 GiB) | ~21.18 s | ~2.37 s | ~147.48 s | ~171.02 s | **`[ESTIMATED]`** |
+| **Full 125.5M + FE + Sort** | ~120,250,000 | **~64,164.4 MB (~62.7 GiB)** | **~52,831.0 MB (~51.6 GiB)** | ~21.18 s | ~3.43 s | ~213.85 s | ~247.98 s | **`[ESTIMATED]`** |
 
-### 2.2. Honest Conclusion: Why Spark Is Still Essential
-1. **Transparency on the 10M Subset:** On the already-filtered 10.07M-row subset, single-node Pandas **completes cleanly** (`2.93 GB` Peak OS RSS, `3.55 GB` DF deep usage, `13.72 s` for load + 1 rolling window). Thus, we do *not* claim the 10M subset alone breaks a 16 GB machine in Pandas.
-2. **Why 125.5M + Feature Engineering + Shuffle Requires Spark:**
-   - **Full Raw Dataset (`125.5M` rows):** Spark is mandatory in Step 1 (`01_eda.ipynb`, `02_subset_and_join.py`) because scaling our measured 100% Pandas footprint by $125.5\text{M} / 10.075\text{M} = 12.46\times$ yields **~43.2 GB DF memory / ~35.6 GB Peak RSS** just for the joined table—exceeding standard 16–32 GB single-node workstations.
-   - **Post-Feature Engineering + Sort/Shuffle Expansion:** Adding 10+ engineered columns (`lag_7/14/28`, `rolling_mean_7/28`, calendar & payday flags, categorical indices, `log1p` target, sample weights; ~1.45× DataFrame width) and sorting/shuffling by `(store_nbr, item_nbr, day_idx)` drives projected single-node memory to **~62.7 GB DF / ~51.6 GB Peak RSS**, guaranteeing an OOM crash on commodity single-node hardware.
-   - **Strict Executor Memory Discipline:** Even on the 10M subset, our test host (~7.2 GB usable RAM in Exp 2; ~5.78 GiB Docker VM) could not safely sustain multi-copy Pandas/scikit-learn pipelines alongside OS services, whereas Spark executed all Feature Engineering and MLlib training inside `1.2 GB` executors via hash partitioning and disk spill.
+### 2.4. Honest Architectural Conclusion: Why Spark Is Still Essential
+1. **Transparency on the 10M Subset:** Single-node Pandas **succeeds** on the already-filtered 10.07M joined subset (`2,925.1 MB` Peak OS RSS, `3,552.6 MB` DF deep RAM, `13.72 s`) and even loads the `9.65M` post-FE table (`3,434.0 MB` Peak RSS, `4,310.2 MB` DF RAM). We do *not* falsely claim that 10M rows alone crash a 16 GB laptop in Pandas.
+2. **Four Concrete Triggers Requiring Apache Spark:**
+   - **Full-Scale ETL (`125.5M` rows):** Before subsetting can even occur, `01_eda.ipynb` and `02_subset_and_join.py` must scan `5.17 GB` of CSV and join 6 tables across `125.5M` rows (`~35.6 GiB` Peak RSS / `~43.2 GiB` Pandas DF RAM `[ESTIMATED]`), exceeding 16–32 GB machines.
+   - **Schema Expansion in Feature Engineering (`6 → 17 → 27` cols):** Adding 14 engineered columns (lags, rolling means, calendar flags, `day_idx`, `label`, `weight`) increases on-disk Snappy Parquet by **`+47.3%`** (`143.10 → 210.74 MiB` `[MEASURED]`) and per-row Pandas RAM density by **`+26.6%`** (`369.7 → 468.2 bytes/row`), pushing full-network post-FE RAM to **`~52.4–62.7 GiB` (`~51.6 GiB` Peak RSS `[ESTIMATED]`)**.
+   - **Calendar-Range Window Shuffles on Sparse Series:** Computing `lag_7/14/28` and `rolling_mean_7/28` via `Window.rangeBetween` over sparse `(store_nbr, item_nbr, date)` series requires hash-partitioning and external sorting across thousands of store-item keys—handled natively by Spark Exchange + Sort in `32–44 s` on 10M rows without holding all groups simultaneously in heap.
+   - **Bounded `1.2 GB` Executor Discipline:** On memory-tight hosts (`~7.2 GB` usable Windows/WSL RAM in Exp 2; `5.784 GiB` Docker VM in Exp 3/4), Pandas/scikit-learn ML pipelines duplicate feature matrices (`VectorAssembler` + tree copies) and OOM alongside OS services, whereas Spark bounded each executor JVM at **`1.2 GB` (`1200m`)** using spill-to-disk across all 4 experiments.
 
 ---
 
