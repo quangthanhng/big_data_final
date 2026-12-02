@@ -1,0 +1,4 @@
+format,disk_mib,read_count_s,groupby_query_s,filtered_query_s,total_read_plus_groupby_s
+CSV (inferSchema),933.85,10.3,10.7,14.31,21.0
+CSV (explicitSchema),933.85,1.3,4.51,3.53,5.81
+Parquet (Snappy),143.1,0.49,0.96,0.88,1.45
