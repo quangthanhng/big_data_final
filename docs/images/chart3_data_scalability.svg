@@ -1,68 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-    <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 3: Data Scalability &amp; Stage Breakdown [MEASURED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — pipeline_runs.csv] 2 Workers (4 Cores, 1.2GB/exec) | Random Forest (30 trees, depth 10)</text>
-
-    <!-- Legend -->
-    <g transform="translate(170, 90)">
-        <rect x="0" y="0" width="16" height="12" fill="#3b82f6" rx="2"/>
-        <text x="24" y="11" font-size="12" fill="#334155">Parquet Read I/O</text>
-        <rect x="150" y="0" width="16" height="12" fill="#8b5cf6" rx="2"/>
-        <text x="174" y="11" font-size="12" fill="#334155">Feature Eng (Window Shuffle)</text>
-        <rect x="370" y="0" width="16" height="12" fill="#10b981" rx="2"/>
-        <text x="394" y="11" font-size="12" fill="#334155">RF Training + Eval</text>
-    </g>
-
-    <!-- Chart Body -->
-    <g transform="translate(100, 120)">
-        <line x1="40" y1="240" x2="580" y2="240" stroke="#94a3b8" stroke-width="2"/>
-        <line x1="40" y1="0" x2="40" y2="240" stroke="#94a3b8" stroke-width="2"/>
-
-        <!-- Y Axis: 0 to 500 s -> 240 px (1s = 0.48 px) -->
-        <text x="30" y="245" text-anchor="end" font-size="11" fill="#64748b">0</text>
-        <line x1="35" y1="192" x2="580" y2="192" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="197" text-anchor="end" font-size="11" fill="#64748b">100s</text>
-        <line x1="35" y1="144" x2="580" y2="144" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="149" text-anchor="end" font-size="11" fill="#64748b">200s</text>
-        <line x1="35" y1="96" x2="580" y2="96" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="101" text-anchor="end" font-size="11" fill="#64748b">300s</text>
-        <line x1="35" y1="48" x2="580" y2="48" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="53" text-anchor="end" font-size="11" fill="#64748b">400s</text>
-        <line x1="35" y1="0" x2="580" y2="0" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="30" y="5" text-anchor="end" font-size="11" fill="#64748b">500s</text>
-
-        <!-- Bar 1: 2M (1.90M feats) | Read=4.06s (2px), FE=17.63s (8px), Train+Eval=76.96s (37px), Total=98.90s (47px) -->
-        <g transform="translate(90, 0)">
-            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
-            <rect x="0" y="230" width="75" height="8" fill="#8b5cf6"/>
-            <rect x="0" y="193" width="75" height="37" fill="#10b981" rx="3"/>
-            <text x="37" y="182" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">98.9s (1.6m)</text>
-            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">1.90M Feats</text>
-            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5216</text>
-        </g>
-
-        <!-- Bar 2: 5M (4.78M feats) | Read=3.30s (2px), FE=23.91s (11px), Train+Eval=194.11s (93px), Total=221.49s (106px) -->
-        <g transform="translate(255, 0)">
-            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
-            <rect x="0" y="227" width="75" height="11" fill="#8b5cf6"/>
-            <rect x="0" y="134" width="75" height="93" fill="#10b981" rx="3"/>
-            <text x="37" y="123" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">221.5s (3.7m)</text>
-            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">4.78M Feats</text>
-            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5252</text>
-        </g>
-
-        <!-- Bar 3: 10M (9.59M feats) | Read=3.27s (2px), FE=32.26s (15px), Train+Eval=397.67s (191px), Total=433.41s (208px) -->
-        <g transform="translate(420, 0)">
-            <rect x="0" y="238" width="75" height="2" fill="#3b82f6"/>
-            <rect x="0" y="223" width="75" height="15" fill="#8b5cf6"/>
-            <rect x="0" y="32" width="75" height="191" fill="#10b981" rx="3"/>
-            <text x="37" y="21" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">433.4s (7.2m)</text>
-            <text x="37" y="260" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">9.59M Feats</text>
-            <text x="37" y="277" text-anchor="middle" font-size="11" fill="#64748b">NWRMSLE: 0.5234</text>
-        </g>
-
-        <line x1="127" y1="193" x2="457" y2="32" stroke="#ef4444" stroke-width="2" stroke-dasharray="4"/>
-    </g>
-
-    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Measured Result: 5.06× rows → 4.38× runtime (sub-linear overhead amortization); RF train = 75%–90% of time.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <rect width="820" height="480" fill="#f8fafc" rx="12"/>
+  <text x="410" y="38" text-anchor="middle" font-size="20" font-weight="bold" fill="#0f172a">Experiment 3: Data Scalability &amp; Stage Breakdown [MEASURED]</text>
+  <text x="410" y="61" text-anchor="middle" font-size="12.5" fill="#047857" font-weight="600">[MEASURED — pipeline_runs.csv] 2 Workers (4 Cores, 1200m exec) | Random Forest (30 trees, depth 10)</text>
+  <g transform="translate(105, 78)">
+    <rect x="0" y="0" width="14" height="12" fill="#3b82f6" rx="2"/>
+    <text x="20" y="10" font-size="11.5" fill="#334155">Parquet Read [MEASURED]</text>
+    <rect x="180" y="0" width="14" height="12" fill="#8b5cf6" rx="2"/>
+    <text x="200" y="10" font-size="11.5" fill="#334155">Window FE Shuffle [MEASURED]</text>
+    <rect x="395" y="0" width="14" height="12" fill="#10b981" rx="2"/>
+    <text x="415" y="10" font-size="11.5" fill="#334155">RF Train + Eval [MEASURED]</text>
+  </g>
+  <g transform="translate(130, 114)">
+    <line x1="40" y1="230.0" x2="560.0" y2="230.0" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="40" y1="0" x2="40" y2="230.0" stroke="#94a3b8" stroke-width="2"/>
+    <text x="300.0" y="286.0" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#334155">Post-FE Dataset Scale [MEASURED Rows]</text>
+    <text x="-115.0" y="-22" transform="rotate(-90)" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#334155">End-to-End Runtime (s) [MEASURED]</text>
+    <text x="32" y="234.0" text-anchor="end" font-size="11" fill="#64748b">0s</text>
+    <line x1="40" y1="184.0" x2="560.0" y2="184.0" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="32" y="188.0" text-anchor="end" font-size="11" fill="#64748b">100s</text>
+    <line x1="40" y1="138.0" x2="560.0" y2="138.0" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="32" y="142.0" text-anchor="end" font-size="11" fill="#64748b">200s</text>
+    <line x1="40" y1="92.0" x2="560.0" y2="92.0" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="32" y="96.0" text-anchor="end" font-size="11" fill="#64748b">300s</text>
+    <line x1="40" y1="46.0" x2="560.0" y2="46.0" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="32" y="50.0" text-anchor="end" font-size="11" fill="#64748b">400s</text>
+    <line x1="40" y1="0.0" x2="560.0" y2="0.0" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="32" y="4.0" text-anchor="end" font-size="11" fill="#64748b">500s</text>
+    <rect x="82.0" y="228.0" width="78.0" height="2.0" fill="#3b82f6"/>
+    <rect x="82.0" y="219.9" width="78.0" height="8.1" fill="#8b5cf6"/>
+    <rect x="82.0" y="184.5" width="78.0" height="35.4" fill="#10b981" rx="3"/>
+    <rect x="262.0" y="228.0" width="78.0" height="2.0" fill="#3b82f6"/>
+    <rect x="262.0" y="217.0" width="78.0" height="11.0" fill="#8b5cf6"/>
+    <rect x="262.0" y="128.1" width="78.0" height="88.9" fill="#10b981" rx="3"/>
+    <rect x="442.0" y="228.0" width="78.0" height="2.0" fill="#3b82f6"/>
+    <rect x="442.0" y="213.2" width="78.0" height="14.8" fill="#8b5cf6"/>
+    <rect x="442.0" y="30.6" width="78.0" height="182.5" fill="#10b981" rx="3"/>
+    <line x1="121.0" y1="184.5" x2="481.0" y2="30.6" stroke="#ef4444" stroke-width="2" stroke-dasharray="5,4"/>
+    <text x="121.0" y="174.5" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a" style="paint-order:stroke; stroke:#f8fafc; stroke-width:5px; stroke-linejoin:round;">98.9s (1.65m)</text>
+    <text x="121.0" y="250.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">1.90M Feats</text>
+    <text x="121.0" y="266.0" text-anchor="middle" font-size="10.5" fill="#64748b">NW 0.5216 | RMSE 21.09</text>
+    <text x="301.0" y="118.1" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a" style="paint-order:stroke; stroke:#f8fafc; stroke-width:5px; stroke-linejoin:round;">221.5s (3.69m)</text>
+    <text x="301.0" y="250.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">4.78M Feats</text>
+    <text x="301.0" y="266.0" text-anchor="middle" font-size="10.5" fill="#64748b">NW 0.5252 | RMSE 20.50</text>
+    <text x="481.0" y="20.6" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a" style="paint-order:stroke; stroke:#f8fafc; stroke-width:5px; stroke-linejoin:round;">433.4s (7.22m)</text>
+    <text x="481.0" y="250.0" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">9.59M Feats</text>
+    <text x="481.0" y="266.0" text-anchor="middle" font-size="10.5" fill="#64748b">NW 0.5234 | RMSE 19.72</text>
+  </g>
+  <text x="410" y="458" text-anchor="middle" font-size="11.5" fill="#475569">[MEASURED] 5.06× feature rows → 4.38× runtime (Window FE only 1.83×; RF train = 74.6%–90.3% of time).</text>
 </svg>

@@ -1,51 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-    <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="42" text-anchor="middle" font-size="21" font-weight="bold" fill="#0f172a">Experiment 2: Accuracy (NWRMSLE) vs. Training Time [MEASURED]</text>
-    <text x="400" y="67" text-anchor="middle" font-size="13" fill="#047857" font-weight="600">[MEASURED — experiment2_full.json] 9.35M Train / 299k Test (2 Workers, 4 Cores, 1.2GB Executor)</text>
-
-    <!-- Axes -->
-    <g transform="translate(100, 90)">
-        <line x1="0" y1="270" x2="620" y2="270" stroke="#94a3b8" stroke-width="2"/>
-        <line x1="0" y1="0" x2="0" y2="270" stroke="#94a3b8" stroke-width="2"/>
-        
-        <text x="310" y="315" text-anchor="middle" font-size="14" font-weight="bold" fill="#334155">Training Time (Categorical / Increasing Order)</text>
-        <text x="-135" y="-60" transform="rotate(-90)" text-anchor="middle" font-size="14" font-weight="bold" fill="#334155">NWRMSLE (Lower is Better ↓)</text>
-        
-        <line x1="0" y1="0" x2="620" y2="0" stroke="#e2e8f0" stroke-dasharray="4"/>
-        <text x="-10" y="5" text-anchor="end" font-size="11" fill="#64748b">0.65</text>
-        <line x1="0" y1="90" x2="620" y2="90" stroke="#e2e8f0" stroke-dasharray="4"/>
-        <text x="-10" y="95" text-anchor="end" font-size="11" fill="#64748b">0.60</text>
-        <line x1="0" y1="180" x2="620" y2="180" stroke="#e2e8f0" stroke-dasharray="4"/>
-        <text x="-10" y="185" text-anchor="end" font-size="11" fill="#64748b">0.55</text>
-        <line x1="0" y1="270" x2="620" y2="270" stroke="#e2e8f0" stroke-dasharray="4"/>
-        <text x="-10" y="275" text-anchor="end" font-size="11" fill="#64748b">0.50</text>
-
-        <polyline points="50,36 210,183 380,229 550,233" fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="6,4"/>
-
-        <!-- Baseline -->
-        <circle cx="50" cy="36" r="8" fill="#64748b"/>
-        <text x="50" y="22" text-anchor="middle" font-size="12" font-weight="bold" fill="#475569">Baseline (0 s)</text>
-        <text x="50" y="55" text-anchor="middle" font-size="11" fill="#475569">NWRMSLE: 0.6301</text>
-
-        <!-- Linear Regression -->
-        <circle cx="210" cy="183" r="8" fill="#3b82f6"/>
-        <text x="210" y="165" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d4ed8">Linear Reg (2.9 min)</text>
-        <text x="210" y="202" text-anchor="middle" font-size="11" fill="#1e40af">NWRMSLE: 0.5481</text>
-
-        <!-- Random Forest -->
-        <circle cx="380" cy="229" r="11" fill="#10b981" stroke="#059669" stroke-width="3"/>
-        <text x="380" y="200" text-anchor="middle" font-size="13" font-weight="bold" fill="#047857">★ Random Forest (21.6 min)</text>
-        <text x="380" y="252" text-anchor="middle" font-size="12" font-weight="bold" fill="#065f46">NWRMSLE: 0.5229</text>
-        <rect x="325" y="145" width="115" height="24" rx="12" fill="#d1fae5"/>
-        <text x="382" y="161" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46">Best Trade-off</text>
-
-        <!-- GBT -->
-        <circle cx="550" cy="233" r="8" fill="#ef4444"/>
-        <text x="550" y="215" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c">GBT (186.8 min / 3.1 h)</text>
-        <text x="550" y="254" text-anchor="middle" font-size="11" fill="#991b1b">NWRMSLE: 0.5206</text>
-        <rect x="495" y="265" width="115" height="24" rx="12" fill="#fee2e2"/>
-        <text x="552" y="281" text-anchor="middle" font-size="11" font-weight="bold" fill="#991b1b">8.7× Slower for 0.4%</text>
-    </g>
-
-    <text x="400" y="425" text-anchor="middle" font-size="12" fill="#64748b">Measured Result: RF trains trees in parallel; GBT is sequential (~180 distributed passes), causing extreme overhead.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <rect width="820" height="480" fill="#f8fafc" rx="12"/>
+  <text x="410" y="38" text-anchor="middle" font-size="20" font-weight="bold" fill="#0f172a">Experiment 2: Accuracy (NWRMSLE) vs. Training Time [MEASURED]</text>
+  <text x="410" y="61" text-anchor="middle" font-size="12.5" fill="#047857" font-weight="600">[MEASURED — experiment2_full.csv] 9,354,342 train / 299,150 test | 2 Workers, 1200m exec</text>
+  <g transform="translate(95, 77)">
+    <circle cx="8" cy="6" r="5" fill="#64748b"/>
+    <text x="20" y="10" font-size="11.5" fill="#334155">Baseline / Ridge LR [MEASURED]</text>
+    <circle cx="228" cy="6" r="6" fill="#10b981" stroke="#047857" stroke-width="2"/>
+    <text x="242" y="10" font-size="11.5" fill="#047857" font-weight="600">Random Forest Optimal [MEASURED]</text>
+    <circle cx="480" cy="6" r="5" fill="#ef4444"/>
+    <text x="492" y="10" font-size="11.5" fill="#b91c1c">GBT (High Cost) [MEASURED]</text>
+  </g>
+  <g transform="translate(120, 108)">
+    <line x1="0" y1="250.0" x2="600.0" y2="250.0" stroke="#94a3b8" stroke-width="2"/>
+    <line x1="0" y1="0" x2="0" y2="250.0" stroke="#94a3b8" stroke-width="2"/>
+    <text x="300.0" y="294.0" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#334155">Model Architecture &amp; Training Time [MEASURED]</text>
+    <text x="-125.0" y="-62" transform="rotate(-90)" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#334155">NWRMSLE ↓ [MEASURED]</text>
+    <line x1="0" y1="250.0" x2="600.0" y2="250.0" stroke="#e2e8f0" stroke-dasharray="4"/>
+    <text x="-10" y="254.0" text-anchor="end" font-size="11" fill="#64748b">0.50</text>
+    <line x1="0" y1="166.7" x2="600.0" y2="166.7" stroke="#e2e8f0" stroke-dasharray="4"/>
+    <text x="-10" y="170.7" text-anchor="end" font-size="11" fill="#64748b">0.55</text>
+    <line x1="0" y1="83.3" x2="600.0" y2="83.3" stroke="#e2e8f0" stroke-dasharray="4"/>
+    <text x="-10" y="87.3" text-anchor="end" font-size="11" fill="#64748b">0.60</text>
+    <line x1="0" y1="0.0" x2="600.0" y2="0.0" stroke="#e2e8f0" stroke-dasharray="4"/>
+    <text x="-10" y="4.0" text-anchor="end" font-size="11" fill="#64748b">0.65</text>
+    <polyline points="65.0,33.2 221.7,169.9 378.3,211.8 535.0,215.7" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-dasharray="6,4"/>
+    <circle cx="65.0" cy="33.2" r="8" fill="#64748b"/>
+    <text x="77.0" y="19.2" text-anchor="start" font-size="12" font-weight="bold" fill="#475569" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">Baseline (0 s)</text>
+    <text x="81.0" y="37.2" text-anchor="start" font-size="11.5" font-weight="600" fill="#475569" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">NWRMSLE: 0.6301</text>
+    <circle cx="221.7" cy="169.9" r="8" fill="#3b82f6"/>
+    <text x="221.7" y="153.9" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d4ed8" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">Ridge LR (2.9 min)</text>
+    <text x="211.7" y="193.9" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1d4ed8" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">NWRMSLE: 0.5481</text>
+    <circle cx="378.3" cy="211.8" r="11" fill="#10b981" stroke="#065f46" stroke-width="3"/>
+    <rect x="320.3" y="149.8" width="116" height="22" rx="11" fill="#d1fae5" stroke="#6ee7b7"/>
+    <text x="378.3" y="164.8" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#065f46">Best Compromise</text>
+    <text x="378.3" y="191.8" text-anchor="middle" font-size="12" font-weight="bold" fill="#047857" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">★ Random Forest (21.6 min)</text>
+    <text x="378.3" y="236.8" text-anchor="middle" font-size="11.5" font-weight="600" fill="#047857" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">NWRMSLE: 0.5229</text>
+    <circle cx="535.0" cy="215.7" r="8" fill="#ef4444"/>
+    <text x="535.0" y="199.7" text-anchor="middle" font-size="12" font-weight="bold" fill="#b91c1c" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">GBT (3.1 h)</text>
+    <text x="535.0" y="236.7" text-anchor="middle" font-size="11.5" font-weight="600" fill="#b91c1c" style="paint-order:stroke; stroke:#f8fafc; stroke-width:4px; stroke-linejoin:round;">NWRMSLE: 0.5206</text>
+    <rect x="463.0" y="245.7" width="144" height="21" rx="10.5" fill="#fee2e2" stroke="#fca5a5"/>
+    <text x="535.0" y="259.7" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#991b1b">8.7× slower for 0.45%</text>
+  </g>
+  <text x="410" y="458" text-anchor="middle" font-size="11.5" fill="#475569">[MEASURED] Random Forest cuts NWRMSLE by 17.0% vs. baseline in 21.6 min; GBT costs 8.7× longer for only 0.45% gain.</text>
 </svg>
