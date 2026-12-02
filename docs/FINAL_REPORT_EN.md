@@ -122,6 +122,22 @@ Rather than taking a random sample (which breaks daily time-series continuity fo
 
 **Measured Output:** **10,075,199 rows** exported to `favorita_full_subset.parquet` (plus a 100k sample for rapid development).
 
+### 3.1. Subset Representativeness (`[MEASURED]` 10 Stores vs. All 54 Stores)
+
+To verify how accurately the 10-store subset represents the full Favorita network, we ran a Spark aggregation over all `125,497,040` raw POS records (`train.csv`, `stores.csv`, `items.csv`), persisted in [`src/ml_experiments/results/subset_representativeness.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/subset_representativeness.json):
+
+| Dimension | 10-Store Subset (`2016–2017`) | All 54 Stores (`2016–2017`) | All 54 Stores (`2013–2017`) |
+| :--- | :--- | :--- | :--- |
+| **Total Records** | `10,075,199` (`17.1%` of `2016–2017`) | `59,038,132` | `125,497,040` |
+| **Store Type Mix (`A / B / C / D / E`)** | `2 / 2 / 2 / 2 / 2` (`20.0%` each) | `9 / 8 / 15 / 18 / 4` (`16.7 / 14.8 / 27.8 / 33.3 / 7.4%`) | `9 / 8 / 15 / 18 / 4` |
+| **Clusters & Cities Covered** | `8 / 17` clusters (`47.1%`), `8 / 22` cities (`36.4%`) | `17` clusters, `22` cities | `17` clusters, `22` cities |
+| **Unit Sales (`mean ± std`)** | `9.901 ± 25.269` (`+21.0%` vs. 54-store `2016–2017`) | `8.180 ± 26.884` | `8.556 ± 23.527` |
+| **Product Coverage (`families / SKUs`)** | `33 / 33` (`100%`), `4,024 / 4,036` SKUs (`99.7%`) | `33`, `4,036` | `33`, `4,036` |
+| **Top-5 Family Share (`GROCERY I`, `BEVERAGES`, `CLEANING`, `DAIRY`, `PRODUCE`)** | `35.06% / 15.76% / 12.24% / 7.05% / 7.01%` (`77.12%` total) | `34.85% / 15.65% / 11.90% / 7.20% / 7.57%` (`77.17%` total) | `36.36% / 14.00% / 13.56% / 7.17% / 5.70%` (`76.79%` total) |
+| **Perishable Share** | `24.87%` (`-0.87 pp` vs. `2016–2017`) | `25.74%` | `25.26%` |
+
+**Subset Representativeness:** Evaluated over the complete `125,497,040`-row dataset, the 10-store stratified subset (`10,075,199` rows) preserves product taxonomy and basket mix with high fidelity: it retains **100% of product families** (`33/33`), **99.7% of active SKUs** (`4,024/4,036`), nearly identical Top-5 family revenue-line shares (`77.12%` vs. `77.17%` in `2016–2017`), and a closely aligned perishable share (`24.87%` vs. `25.74%` in `2016–2017`, `25.26%` overall). However, the equal-allocation sampling (`2` stores per type `A`–`E`) introduces two structural limitations: (1) **format and geographic skew** — Type `E` (`20.0%` vs. `7.4%`) and Type `A` (`20.0%` vs. `16.7%`) are over-represented relative to Type `D` (`20.0%` vs. `33.3%`) and Type `C` (`20.0%` vs. `27.8%`), while covering `8/17` clusters and `8/22` cities; and (2) **upward volume bias** — because major urban stores (such as Quito Store 44 and Guayaquil Stores 28/30) and Type `A` formats carry higher basket sizes, mean `unit_sales` in the subset is `+21.0%` higher than the 54-store `2016–2017` average (`9.901` vs. `8.180`). Consequently, model accuracy (NWRMSLE) generalizes across product families and perishable dynamics, whereas aggregate volume forecasts or global feature weights should not be extrapolated linearly to un-sampled rural stores without store-type reweighting.
+
 ---
 
 ## 4. System Architecture: Distributed Spark on Docker
@@ -185,7 +201,7 @@ We executed [`src/etl/experiment1_storage_benchmark.py`](file:///Users/thienngoc
 
 ### 6.2. Experiment 2: Model Accuracy vs. Computational Cost (`[MEASURED]`)
 
-All results below are **directly measured empirical outputs** from [`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json) (2 workers × 2 cores = 4 cores, `1200m` executor memory, 16 shuffle partitions, 9,354,342 train rows, 299,150 test rows).
+All results below are **directly measured empirical outputs** from [`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json) (single run at `run_at: 2026-11-25T09:57:19` with `seed=42` in [`train_models.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/train_models.py), `2` workers × `2` cores = 4 cores, `1200m` executor memory, `16` shuffle partitions, `9,354,342` train rows, `299,150` test rows; Spark UI screenshots from this 3.1-hour GBT run were not archived in the repository).
 
 ![Experiment 2: Accuracy vs. Training Time [MEASURED]](images/chart2_model_tradeoff.svg)
 
@@ -291,6 +307,7 @@ Rather than asserting ungrounded savings, we define an explicit parameter-driven
 2. **Recorded-Sales-Only Subset:** Zero-sales `(store, item, date)` rows are omitted from the subset.
 3. **Date-Only Holiday Join:** `is_holiday` marks local/regional Ecuadorian holidays uniformly across all 10 stores.
 4. **Hardware Memory & Single-Host CPU Constraint (3G Configured vs. 1.2g Actual):** Although [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml) allocates `3G` (`3072 MB`) per worker (`9 GB` across 3 workers), host RAM limits (~7.2 GB host in Exp 2; `5.784 GiB` Docker VM with `4` physical CPUs in Exp 3/4) force active JVM executors to **`1.2 GB` (`1200m`)** via `EXECUTOR_MEMORY=1200m` and cause 3-worker runs (`6` vCPUs) to oversubscribe the 4 physical VM CPUs. GBT also accumulated uncheckpointed RDD lineage with disk spill.
+5. **Single-Run Variance in Experiment 2:** Because GBT training required `11,211.40 s` (~3.1 hours) on the resource-constrained host, [`experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json) reflects a **single deterministic run (`seed=42`)** rather than multi-seed/multi-trial averages (`mean ± std`), and lacks archived Spark UI screenshots from that 3.1h GBT execution. Wait-state OS/JVM background variance is therefore unquantified for Exp 2, though cross-run comparisons with Exp 3 (`10M`: `0.52337`) and Exp 4 (`2w`: `0.52340`) on RF confirm stable model accuracy within `0.09%` relative to Exp 2 (`0.52294`).
 
 ### 8.3. Future Architectural Roadmap
 1. **Multi-Node Cloud Verification:** Re-run Experiment 4 on dedicated Cloud Dataproc nodes to eliminate single-host CPU oversubscription and validate multi-node speedup.

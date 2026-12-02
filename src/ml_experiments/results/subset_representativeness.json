@@ -1,0 +1,121 @@
+{
+  "stores_meta": {
+    "all_54": {
+      "stores": 54,
+      "types": {
+        "B": 8,
+        "A": 9,
+        "E": 4,
+        "D": 18,
+        "C": 15
+      },
+      "clusters": 17,
+      "cities": 22
+    },
+    "subset_10": {
+      "stores": 10,
+      "types": {
+        "B": 2,
+        "A": 2,
+        "E": 2,
+        "D": 2,
+        "C": 2
+      },
+      "clusters": 8,
+      "cities": 8
+    }
+  },
+  "all_54_2013_2017": {
+    "n_rows": 125497040,
+    "mean_unit_sales": 8.556,
+    "std_unit_sales": 23.527,
+    "perishable_ratio": 0.25261580671544126,
+    "n_families": 33,
+    "n_items": 4036,
+    "top5_families": [
+      {
+        "family": "GROCERY I",
+        "pct": 36.36
+      },
+      {
+        "family": "BEVERAGES",
+        "pct": 14.0
+      },
+      {
+        "family": "CLEANING",
+        "pct": 13.56
+      },
+      {
+        "family": "DAIRY",
+        "pct": 7.17
+      },
+      {
+        "family": "PRODUCE",
+        "pct": 5.7
+      }
+    ],
+    "perishable_pct": 25.26
+  },
+  "all_54_2016_2017": {
+    "n_rows": 59038132,
+    "mean_unit_sales": 8.18,
+    "std_unit_sales": 26.884,
+    "perishable_ratio": 0.2574022328484241,
+    "n_families": 33,
+    "n_items": 4036,
+    "top5_families": [
+      {
+        "family": "GROCERY I",
+        "pct": 34.85
+      },
+      {
+        "family": "BEVERAGES",
+        "pct": 15.65
+      },
+      {
+        "family": "CLEANING",
+        "pct": 11.9
+      },
+      {
+        "family": "PRODUCE",
+        "pct": 7.57
+      },
+      {
+        "family": "DAIRY",
+        "pct": 7.2
+      }
+    ],
+    "perishable_pct": 25.74
+  },
+  "subset_10_2016_2017": {
+    "n_rows": 10075199,
+    "mean_unit_sales": 9.901,
+    "std_unit_sales": 25.269,
+    "perishable_ratio": 0.24871369786343675,
+    "n_families": 33,
+    "n_items": 4024,
+    "top5_families": [
+      {
+        "family": "GROCERY I",
+        "pct": 35.06
+      },
+      {
+        "family": "BEVERAGES",
+        "pct": 15.76
+      },
+      {
+        "family": "CLEANING",
+        "pct": 12.24
+      },
+      {
+        "family": "DAIRY",
+        "pct": 7.05
+      },
+      {
+        "family": "PRODUCE",
+        "pct": 7.01
+      }
+    ],
+    "perishable_pct": 24.87
+  }
+}
