@@ -152,7 +152,9 @@ Running `Verify_3Workers_SubsetCount` across the 3-worker cluster verified `data
 ### 5.2. Single-Shuffle Calendar Window Feature Engineering
 Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *transactions* rather than 7 *calendar days*. In [`src/ml_experiments/features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py), we convert `date` to integer `day_idx = datediff(date, "2016-01-01")` and use `Window.partitionBy("store_nbr", "item_nbr").orderBy("day_idx").rangeBetween(...)`:
 - **Lag & Rolling Features (on $\log(1 + \text{unit\_sales})$):** `lag_7`, `lag_14`, `lag_28`, `rolling_mean_7`, `rolling_mean_28`.
-- **Single-Shuffle Execution:** Sharing the identical partition and sort specification allows Spark Catalyst to plan a **single `Exchange hashpartitioning(store_nbr, item_nbr)`** and local sort for all five window columns.
+- **Single-Shuffle Execution:** Sharing the identical partition and sort specification allows Spark Catalyst to plan a **single `Exchange hashpartitioning(store_nbr, item_nbr)`** and local sort for all five window columns (`10,075,199` shuffled records, **`143.0 MiB` Shuffle Write / `143.1 MiB` Shuffle Read** observed in Spark UI SQL DAG & Stages).
+
+![Spark UI SQL DAG — Single-Shuffle Exchange & Window Sort (143.0 MiB Shuffle)](images/spark_ui_exp3_sql_dag.png)
 - **Calendar & Payday Features:** `day_of_week`, `day_of_month`, `month`, `is_weekend`, `is_payday` (15th and last day of month).
 - **Burn-in & Time-Based Split (`[MEASURED]`):** Dropping the first 28 days yields **9,653,492 rows** in `favorita_features.parquet`:
   - **Train (`2016-01-29` – `2017-07-31`):** **9,354,342 rows**
@@ -239,6 +241,15 @@ We ran the full 10,075,199-row subset (`9,653,492` feature rows) across 1, 2, an
 1. **Optimal Match at 2 Workers (`1.20×` Speedup):** Matching 2 workers (`4` cores) to the Docker VM's **4 physical host CPUs** reduced Window FE by **23.3%** (`54.91 s` → `42.09 s`) and RF training by **16.1%** (`455.84 s` → `382.61 s`). Speedup is `1.20×` (rather than ideal `2.0×`) because 1 worker already avoids cross-container shuffle overhead while utilizing half the VM's physical cores.
 2. **CPU Oversubscription & Bridge Contention at 3 Workers (`0.985×`):** Deploying 3 workers (`6` executor threads + Master + Driver) onto **4 physical host CPUs** and `5.784 GiB` RAM causes CPU context-switching, 3-way all-to-all bridge shuffle overhead, and tighter GC headroom—slowing RF training back to `470.52 s` (`527.42 s` total).
 3. **Key Big Data Lesson:** Scaling containers on a *single physical machine* hits negative returns once virtual cores exceed physical cores (`6 > 4`); achieving near-linear horizontal speedups requires separate physical cluster nodes.
+
+#### Spark UI Visual Verification (1, 2, and 3 Workers — Stages & Executors)
+The Spark UI captures below confirm stage-level Shuffle Read/Write (`143.0–143.1 MiB` Window exchange across 16 shuffle partitions), executor heap allocation (`1200m` / `540 MiB` storage memory), and active worker distribution across 1, 2, and 3 workers:
+
+| Configuration | Spark UI Stages (Shuffle Read/Write) | Spark UI Executors / Master |
+| :--- | :--- | :--- |
+| **1 Worker (2 Cores)** | ![1W Stages](images/spark_ui_exp4_1w_stages.png) | ![1W Master](images/spark_ui_exp4_1w_master.png) |
+| **2 Workers (4 Cores)** | ![2W Stages](images/spark_ui_exp4_2w_stages.png) | ![2W Executors](images/spark_ui_exp4_2w_executors.png) |
+| **3 Workers (6 vCPUs)** | ![3W Stages](images/spark_ui_exp4_3w_stages.png) | ![3W Executors](images/spark_ui_exp4_3w_executors.png) |
 
 ---
 

@@ -95,7 +95,9 @@
 ### Slide Content (`features.py` → **9,653,492 rows** after 28-day burn-in):
 - **Single-Shuffle Optimization:**
   - All 5 window features (`lag_7`, `lag_14`, `lag_28`, `rolling_mean_7`, `rolling_mean_28`) share the exact same partition and order keys.
-  - Spark executes **one `Exchange hashpartitioning`** + one sort in JVM (zero Python UDFs).
+  - Spark executes **one `Exchange hashpartitioning`** + one sort in JVM (`143.0 MiB` shuffle across `10.07M` records; zero Python UDFs).
+
+*(Visual: `docs/images/spark_ui_exp3_sql_dag.png`)*
 - **Calendar & Target Design:**
   - `is_payday` (15th and month-end Ecuadorian payroll dates), `is_weekend`, `day_of_week`.
   - Log target $\log(1 + \text{unit\_sales})$ with `weightCol = 1.25` for perishables (NWRMSLE).
@@ -165,7 +167,7 @@
   - Matching 2 workers (`4` cores) to the **4 physical VM CPUs** cuts FE by 23.3% and RF training by 16.1%.
   - Scaling to 3 workers (`6` vCPUs on `4` physical CPUs) triggers **CPU oversubscription**, context-switching, and 3-way bridge shuffle overhead—proving real scaling beyond host cores requires separate physical nodes.
 
-*(Visual: `docs/images/chart4_resource_scaling.svg`)*
+*(Visuals: `docs/images/chart4_resource_scaling.svg`, `docs/images/spark_ui_exp4_1w_stages.png`, `docs/images/spark_ui_exp4_2w_stages.png`, `docs/images/spark_ui_exp4_3w_stages.png`, `docs/images/spark_ui_exp4_3w_executors.png`)*
 
 > **Speaker Notes (Thiện):**  
 > *"Experiment 4 revealed a textbook distributed systems insight on a single Docker host. Moving from 1 to 2 workers matched the VM's 4 physical CPUs and achieved our fastest runtime of 432 seconds (1.20× speedup). However, adding a 3rd worker oversubscribed 6 virtual cores onto 4 physical CPUs and added 3-way bridge shuffle overhead, slowing execution to 527 seconds."*
