@@ -296,20 +296,56 @@ Running the same Random Forest configuration (`numTrees=30`, `maxDepth=10`, `max
 
 ## 7. Resource & Cost Analysis: Local Cluster vs. Cloud Deployment (Criteria B2)
 
-We evaluate production provisioning costs on **Google Cloud Dataproc** relative to our measured local Docker runs:
+### 7.1. Measured Resource Allocation & Execution by Worker Count (`[MEASURED]` 10M Subset)
 
-| Architecture / Workload | Node Configuration | Total vCPUs | Memory | Runtime (RF Pipeline) | Status |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **Docker Local (10M, Exp 2 Host)** | 1 Master + 2 Workers (`2c / 1.2GB` exec) | 4 cores | 2.4 GB (JVM) | **21.6 min** (RF train only) | **`[MEASURED]`** *(Exp 2)* |
-| **Docker Local (10M, Apple Silicon)** | 1 Master + 2 Workers (`2c / 1.2GB` exec) | 4 cores | 2.4 GB (JVM) | **7.20 min** (end-to-end) | **`[MEASURED]`** *(Exp 4 `2w`)* |
-| **Docker Local (10M, 3 Workers)** | 1 Master + 3 Workers (`2c / 1.2GB` exec) | 6 vCPUs (4 phys) | 3.6 GB (JVM) | **8.79 min** (CPU oversubscribed) | **`[MEASURED]`** *(Exp 4 `3w`)* |
-| **Cloud Dataproc (10M Subset)** | 1 Master + 2 Workers (`n2-standard-4`) | 12 vCPUs | 48 GB | ~4.5–9.2 min | **`[ESTIMATED]`** |
-| **Cloud Dataproc (125.5M Full)** | 1 Master + 8 Workers (`n2-standard-8`) | 72 vCPUs | 288 GB | ~38.5 min | **`[ESTIMATED]`** |
+Per [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml), each worker container is capped at **`2` vCPUs / `3 GB` RAM**, while live benchmarks override JVM heap to `--executor-memory 1200m` (`1.2 GB`) and `--driver-memory 1g` (`1.0 GB` in `jupyter-pyspark`) so concurrent containers fit inside host RAM:
 
-### Cloud Cost Projection (`[ESTIMATED]`, US-Central1 On-Demand + Dataproc Fee)
-- **Pricing Rate:** `n2-standard-8` (8 vCPUs, 32 GB RAM) ≈ $0.3894/hr Compute Engine + $0.0800/hr Dataproc ($0.01/vCPU-hr) = **$0.4694 / node-hour** *(Source: Google Cloud Pricing Calculator, Nov 2026)*.
-- **9-Node Cluster (1 Master + 8 Workers):** $9 \times \$0.4694 = \mathbf{\$4.225\text{ / hour}}$.
-- **Daily Batch Run (~38.5 min = 0.642 hr):** $\approx \mathbf{\$2.71\text{ USD / day}}$, or **~$81.30 USD / month** for full 125.5M-row daily batch retraining/scoring.
+| Environment & Configuration | Workers (Total Exec Cores) | Configured Container Cap | Active JVM Heap (Exec + Driver) | Host Physical Envelope | Measured Runtime (RF End-to-End / Train) | Speedup & Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Local `1` Worker (`exp4_1w`, 10.075M)** | 1 (`2` cores) | `2`c / `3 GB` | `1.2 GB` + `1.0 GB` = **`2.2 GB`** | `4` CPU / `5.784 GiB` VM | **519.51 s (`8.66 min`)** *(FE 54.9s, Train 455.8s)* | `1.00×` baseline **`[MEASURED]`** |
+| **Local `2` Workers (`exp4_2w`, 10.075M)** | 2 (`4` cores) | `4`c / `6 GB` | `2.4 GB` + `1.0 GB` = **`3.4 GB`** | `4` CPU / `5.784 GiB` VM | **432.02 s (`7.20 min`)** *(FE 42.1s, Train 382.6s)* | **`1.20×` ★ optimal** **`[MEASURED]`** |
+| **Local `2` Workers (`exp2_full`, WSL2 Host)** | 2 (`4` cores) | `4`c / `6 GB` | `2.4 GB` + `1.0 GB` = **`3.4 GB`** | x86 / `~4.8 GB` WSL cap | **RF: `1,295.33 s` (`21.6 min`)**; GBT: **`11,211.40 s` (`3.1 h`)** *(train only)* | Disk-spill penalty **`[MEASURED]`** |
+| **Local `3` Workers (`exp4_3w`, 10.075M)** | 3 (`6` vCPUs) | `6`c / `9 GB` | `3.6 GB` + `1.0 GB` = **`4.6 GB`** | `4` CPU / `5.784 GiB` VM *(oversubscribed)* | **527.42 s (`8.79 min`)** *(FE 44.3s, Train 470.5s)* | `0.985×` *(CPU thrash)* **`[MEASURED]`** |
+
+---
+
+### 7.2. Extrapolation to Full `125.5M` Dataset (`[ESTIMATED]`)
+
+Scaling from the 10-store subset (`10,075,199` raw / `9,653,492` FE rows) to all 54 stores (`125,497,040` raw / `~120,250,000` FE rows, factor **$12.456\times$**) pushes local `1.2 GB` executors into unsustainable runtime and heavy disk spill:
+- **Hypothetical Local `2`-Worker (`4`-core) Extrapolation (`[ESTIMATED]`):** Even ignoring non-linear spill amplification, pure linear scaling from `exp4_2w` yields $432.02\text{ s} \times 12.456 = \mathbf{89.7\text{ min}}$ (`~1.5 h`) on Apple Silicon IPC, or **`~277.6 min` (`~4.6 h`)** scaling from the x86/WSL2 Exp 2 RF baseline (`1,337 s` FE+RF)—while sequential GBT would require **~38.7 hours**.
+- **Provisioned Cloud Dataproc Topologies (`us-central1`):**
+  1. **10M Validation Cluster (`1 Master + 2 Workers` × `n2-standard-4`, `12 vCPUs`, `48 GiB RAM`, `300 GB pd-balanced`):** Scaling worker cores $4 \to 8$ ($2\times$) without single-host contention at assumed $\eta = 0.75\text{–}0.80$ parallel efficiency yields **`~4.5–4.8 min` compute** (**`~7.0 min` billed** incl. `~2.5 min` cluster startup/teardown).
+  2. **125.5M Production Cluster (`1 Master + 8 Workers` × `n2-standard-8`, `72 vCPUs`, `288 GiB RAM`, `1,800 GB pd-balanced`):** `256 GiB` worker RAM holds `~120.25M` post-FE partitions (`~52.4–62.7 GiB` Pandas equiv., Section 2) and Spark MLlib split histograms in memory without disk spill:
+     - *Fast Compute Bound (scaled from `exp4_2w` `432.02 s`):* $\frac{432.02\text{ s} \times 12.456}{16\times\text{ cores} \times 0.65\text{ eff.}} = \mathbf{8.6\text{ min}}$ compute (**`11.0 min` billed** with `2.4 min` spin-up/teardown).
+     - *Conservative Spill-Adjusted Bound (scaled from `exp2` x86/WSL `~1,337 s` FE+RF at `7×` effective speedup):* $\frac{1,337\text{ s} \times 12.456}{7 \times 60} = \mathbf{39.7\text{ min}}$ (~**`38.5 min` compute** / **`41.0 min` billed** with `2.5 min` spin-up/teardown).
+
+---
+
+### 7.3. Explicit Pricing & Workload Assumptions Table (Accessed `2026-12-02`)
+
+| Parameter / Component | Exact Rate / Assumption | Calculation Basis & Notes | Authoritative Source & Access Date |
+| :--- | :--- | :--- | :--- |
+| **Compute Engine `n2-standard-4`** (`us-central1`) | **`$0.194236 / node-hr`** | `4` vCPUs, `16 GiB` RAM, Linux On-Demand baseline | [Google Cloud VM Instance Pricing](https://cloud.google.com/compute/vm-instance-pricing) *(accessed `2026-12-02`)* |
+| **Compute Engine `n2-standard-8`** (`us-central1`) | **`$0.388472 / node-hr`** | `8` vCPUs, `32 GiB` RAM, Linux On-Demand baseline | [Google Cloud VM Instance Pricing](https://cloud.google.com/compute/vm-instance-pricing) *(accessed `2026-12-02`)* |
+| **Dataproc Control Plane Fee** | **`$0.010 / vCPU-hr`** | Applied to **all Master + Worker vCPUs**, per-second billing (1-min min); `$0.04/hr` (`n2-std-4`), `$0.08/hr` (`n2-std-8`) | [Google Cloud Dataproc Pricing](https://cloud.google.com/dataproc/pricing) *(accessed `2026-12-02`)* |
+| **Balanced Persistent Disk (`pd-balanced` SSD)** | **`$0.100 / GB-month`** | `us-central1` zonal SSD ≈ `$0.000137 / GB-hr` (`730 hr/mo`); provisioned only while ephemeral cluster lives | [Compute Engine Disk Pricing](https://cloud.google.com/compute/disks-image-pricing) *(accessed `2026-12-02`)* |
+| **Cloud Storage (`Standard`, `us-central1`)** | **`$0.022 / GB-month`** | Persistent staging for Parquet datasets & saved ML models (`20 GB` ≈ `$0.44 / mo`; zero same-region egress to Dataproc) | [Google Cloud Storage Pricing](https://cloud.google.com/storage/pricing) *(accessed `2026-12-02`)* |
+| **Workload Cadence & Billing Model** | **1 daily batch × 30 days/mo** | Ephemeral clusters spun up on schedule (`+2.4–2.5 min` provisioning overhead/run) and deleted immediately via Dataproc Workflows; Spot/SUD discounts excluded (conservative On-Demand ceiling) | Project ops design |
+
+---
+
+### 7.4. Cloud Spark Cost Summary (`[ESTIMATED]`, On-Demand `us-central1`)
+
+$$\text{Hourly Rate (9 × n2-standard-8 + 1.8 TB SSD)} = 9 \times (\$0.388472 + \$0.080000) + 1{,}800 \times \frac{\$0.100}{730} = \$4.2162 + \$0.2466 = \mathbf{\$4.4628\text{ / hour}}$$
+
+| Deployment Scenario | Cluster Sizing | Hourly Cluster Rate | Billed Duration / Run | Cost / Run | Monthly Cost (`30 runs` + GCS) | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Dev 10M Validation (Ephemeral)** | `3 × n2-standard-4` (`12 vCPU, 48 GiB, 300 GB SSD`) | `$0.7438 / hr` | `7.0 min` (`0.1167 hr`) | **`$0.087`** | **`$2.71 / mo`** *(+`$0.11` 5 GB GCS)* | **`[ESTIMATED]`** |
+| **Prod 125.5M — Fast IPC Bound (Ephemeral)** | `9 × n2-standard-8` (`72 vCPU, 288 GiB, 1.8 TB SSD`) | `$4.4628 / hr` | `11.0 min` (`0.1833 hr`) | **`$0.818`** | **`$24.99 / mo`** *(+`$0.44` 20 GB GCS)* | **`[ESTIMATED]`** |
+| **Prod 125.5M — Conservative Bound (Ephemeral)** | `9 × n2-standard-8` (`72 vCPU, 288 GiB, 1.8 TB SSD`) | `$4.4628 / hr` | `41.0 min` (`0.6833 hr`) | **`$3.050`** | **`$91.93 / mo`** *(+`$0.44` 20 GB GCS)* | **`[ESTIMATED]`** |
+| **Prod 125.5M — Always-On 24×7 (Anti-Pattern)** | `9 × n2-standard-8` (`72 vCPU, 288 GiB, 1.8 TB SSD`) | `$4.4628 / hr` | Continuous (`730 hr/mo`) | — | **`$3,258.30 / mo`** *(35×–130× higher)* | **`[ESTIMATED]`** |
+
+> **FinOps Takeaway:** Running full 125.5M-row daily Random Forest retraining on ephemeral auto-terminated **Cloud Dataproc** clusters costs **`$24.99–$91.93 USD / month`** (`$0.82–$3.05 / run`)—eliminating **`97%–99%`** of idle compute waste compared to a persistent 24×7 Spark cluster (`$3,258.30 / month`), with further `60%–70%` reductions available if Worker nodes use Spot VMs.
 
 ---
 
