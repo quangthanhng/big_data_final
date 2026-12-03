@@ -17,7 +17,8 @@
 - **Authors & Roles:**
   - **Nguyễn Quang Thành:** Data & Infrastructure Engineer
   - **Bùi Trần Tiến:** ML & Feature Engineer
-  - **Phạm Ngọc Thiện:** System Performance, Report & Pitch Lead
+  - **Phạm Ngọc Thiện:** System Performance & Scaling Lead
+  - **Hồ Hoàng Sơn:** Documentation, Verification & Presentation Lead
 
 > **Speaker Notes (Thành):**  
 > *"Good morning professors and fellow students. Today our team presents our Big Data final project: Distributed Retail Demand Forecasting with Apache Spark on Docker. Throughout this talk, we clearly distinguish our measured Spark cluster results from our analytical scaling estimates."*

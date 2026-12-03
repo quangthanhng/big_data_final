@@ -4,7 +4,8 @@
 **Authors:**
 - **Nguyễn Quang Thành** — Data & Infrastructure Engineer
 - **Bùi Trần Tiến** — ML & Feature Engineer
-- **Phạm Ngọc Thiện** — System Performance, Report & Pitch Lead  
+- **Phạm Ngọc Thiện** — System Performance & Scaling Lead
+- **Hồ Hoàng Sơn** — Documentation, Verification & Presentation Lead  
 **Project Repository:** [github.com/quangthanhng/big_data_final](https://github.com/quangthanhng/big_data_final)  
 **Date:** December 2026  
 

@@ -25,7 +25,7 @@
 **Nội dung hiển thị trên slide:**
 - **Title:** Distributed Retail Demand Forecasting at Scale
 - **Subtitle:** End-to-End Big Data Architecture with Apache Spark & Docker on the Corporación Favorita Dataset
-- **Team:** Nguyễn Quang Thành (Data & Infrastructure), Bùi Trần Tiến (ML & Features), Phạm Ngọc Thiện (Scalability, Report & Pitch)
+- **Team:** Nguyễn Quang Thành (Data & Infrastructure), Bùi Trần Tiến (ML & Features), Phạm Ngọc Thiện (Scalability & Systems), Hồ Hoàng Sơn (Documentation, Verification & Presentation)
 - **Highlight:** 125M+ transactions | Apache Spark 3.5.0 | Docker Compose
 
 **Lời thoại tiếng Anh (học thuộc / đọc tự nhiên):**
