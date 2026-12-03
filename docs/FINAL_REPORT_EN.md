@@ -15,25 +15,22 @@
 ### 1. Explicit Separation of Measured Results vs. Analytical Estimates
 In strict compliance with course evaluation guidelines, every numerical figure in this report is explicitly tagged:
 - **`[MEASURED]`**: Direct empirical measurements recorded on the live Apache Spark 3.5.0 Docker cluster and committed in repository artifacts:
-  - **EDA & 5V Counts** ([`src/etl/01_eda.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/01_eda.ipynb)): 125,497,040 `train.csv` rows, 54 stores, 4,100 items, 7,795 negative sales, 21,657,651 null `onpromotion` rows, 43 null oil days.
-  - **ETL Subset Filtering & Join** ([`src/etl/02_subset_and_join.ipynb`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/02_subset_and_join.ipynb)): 10,075,199 rows (`favorita_full_subset.parquet`).
-  - **Feature Engineering Output** ([`src/ml_experiments/results/EXPERIMENT2.md`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/EXPERIMENT2.md)): 9,653,492 feature rows (9,354,342 train / 299,150 test).
-  - **Experiment 0 Subset & Post-FE Profiling** ([`experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv), [`features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py)): Real Pandas memory & timing across 1%–100% of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows; 100% takes `3,552.6 MB` DF RAM / `2,925.1 MB` Peak RSS in `13.72 s`), plus direct measurement of `favorita_features.parquet` (`9,653,492` rows × `27` cols = `210.74 MB` on disk, `4,310.2 MB` Pandas Deep RAM, `3,434.0 MB` load-only Peak RSS).
-  - **Experiment 1 Storage & Query Benchmark** ([`src/ml_experiments/results/experiment1_storage_benchmark.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment1_storage_benchmark.json)): Uncompressed CSV (`933.85 MB`) vs. Snappy Parquet (`143.10 MB`, ↓ **84.68%**), Query A full scan (`16.22 s` vs. `1.09 s` median, **14.88×** speedup), and Query B filtered scan (`13.14 s` vs. `0.46 s` median, **28.57×** speedup) across 3 workers (`1200m` executors).
-  - **Experiment 2 Model Benchmarks** ([`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json)): Parquet feature load/cache time (`74.04 s`), training/prediction times, NWRMSLE, RMSLE, RMSE, MAE, and feature importances for Baseline, Ridge Linear Regression, Random Forest, and GBT on 2 workers × 2 cores (`1200m` executor memory).
-  - **Experiment 3 & 4 End-to-End Scalability Benchmarks** ([`src/ml_experiments/results/pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv)): Live multi-scale (`2M`/`5M`/`10M` on 2 workers) and multi-worker (`1`/`2`/`3` workers on full 10.07M subset) Random Forest pipeline runs executed on macOS Docker Desktop (`4` VM CPUs, `5.784 GiB` VM RAM, `1200m` executors).
+  - **EDA & 5V Counts** (`src/etl/01_eda.ipynb`): 125,497,040 `train.csv` rows, 54 stores, 4,100 items, 7,795 negative sales, 21,657,651 null `onpromotion` rows, 43 null oil days.
+  - **ETL Subset Filtering & Join** (`src/etl/02_subset_and_join.ipynb`): 10,075,199 rows (`favorita_full_subset.parquet`).
+  - **Feature Engineering Output** (`src/ml_experiments/results/EXPERIMENT2.md`): 9,653,492 feature rows (9,354,342 train / 299,150 test).
+  - **Experiment 0 Subset & Post-FE Profiling** (`src/ml_experiments/results/experiment0_bigdata_justification.csv`, `src/ml_experiments/features.py`): Real Pandas memory & timing across 1%–100% of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows; 100% takes `3,552.6 MB` DF RAM / `2,925.1 MB` Peak RSS in `13.72 s`), plus direct measurement of `favorita_features.parquet` (`9,653,492` rows × `27` cols = `210.74 MB` on disk, `4,310.2 MB` Pandas Deep RAM, `3,434.0 MB` load-only Peak RSS).
+  - **Experiment 1 Storage & Query Benchmark** (`src/ml_experiments/results/experiment1_storage_benchmark.json`): Uncompressed CSV (`933.85 MB`) vs. Snappy Parquet (`143.10 MB`, ↓ **84.68%**), Query A full scan (`16.22 s` vs. `1.09 s` median, **14.88×** speedup), and Query B filtered scan (`13.14 s` vs. `0.46 s` median, **28.57×** speedup) across 3 workers (`1200m` executors).
+  - **Experiment 2 Model Benchmarks** (`src/ml_experiments/results/experiment2_full.json`): Parquet feature load/cache time (`74.04 s`), training/prediction times, NWRMSLE, RMSLE, RMSE, MAE, and feature importances for Baseline, Ridge Linear Regression, Random Forest, and GBT on 2 workers × 2 cores (`1200m` executor memory).
+  - **Experiment 3 & 4 End-to-End Scalability Benchmarks** (`src/ml_experiments/results/pipeline_runs.csv`): Live multi-scale (`2M`/`5M`/`10M` on 2 workers) and multi-worker (`1`/`2`/`3` workers on full 10.07M subset) Random Forest pipeline runs executed on macOS Docker Desktop (`4` VM CPUs, `5.784 GiB` VM RAM, `1200m` executors).
 - **`[ESTIMATED]`**: Analytical projections and economic models not directly executed at cloud/full-125M scale:
   - **Experiment 0 Extrapolation** (125.5M joined rows and 125.5M post-FE + sort/shuffle projection)
   - **Section 7 & Section 8.1** (Cloud Dataproc cost extrapolation and supply chain financial model)
 
-### 2. AI Usage Declaration
-Generative AI tools (Anthropic Claude Opus and Google Gemini) were utilized strictly as coding and documentation assistants for drafting Markdown/LaTeX formatting, SVG chart generation scripts, and benchmark runner templates. All Spark pipeline architectures, window optimization logic, EDA outputs, and Experiment 2 measurements were executed and verified by the team.
-
-### 3. Hardware Platform & Reproducibility Constraints
+### 2. Hardware Platform & Reproducibility Constraints
 - **Host System:** Experiment 2 was executed on a host with **~7.2 GB usable RAM**; live cluster verification (Dec 1, 2026) was performed on macOS Docker Desktop allocated **~5.78 GiB (`6.21 GB`)** VM RAM and 4 host CPUs.
-- **Container vs. Actual Executor Memory Discrepancy:** While [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml) sets container deploy limits and Spark worker registration to `3G` (`3072 MB` per worker, `9216 MB` across 3 workers) and `common.py` defaults to `2g`, actual experiments and live 3-worker verification override JVM executor heap to **`1.2 GB`** (`--executor-memory 1200m`, `--driver-memory 1g`) so 2–3 concurrent executors fit safely within host memory without triggering OS OOM kills.
+- **Container vs. Actual Executor Memory Discrepancy:** While `docker/docker-compose.yml` sets container deploy limits and Spark worker registration to `3G` (`3072 MB` per worker, `9216 MB` across 3 workers) and `common.py` defaults to `2g`, actual experiments and live 3-worker verification override JVM executor heap to **`1.2 GB`** (`--executor-memory 1200m`, `--driver-memory 1g`) so 2–3 concurrent executors fit safely within host memory without triggering OS OOM kills.
 - **Live 3-Worker Verification (`[MEASURED]` Dec 1, 2026):** `docker compose up -d` started all 5 containers (`spark-master`, `spark-worker-1..3`, `jupyter-pyspark`), Spark Master registered **3 ALIVE workers (6 cores total)**, and Spark verified `data/processed/favorita_full_subset.parquet` at **`10,075,199` rows** (**`144 MB`** on disk).
-- **Software Stack:** Apache Spark 3.5.0, Hadoop 3.3, Java 17, Python 3.10/3.11, `spark.sql.shuffle.partitions=16`.
+- **Software Stack:** Apache Spark 3.5.0, Hadoop 3.3, Java 17, Python 3.10/3.11, `spark.sql.shuffle.partitions=16`. *(See **AI Usage Declaration**, **References**, and **Appendices A–C** at the end of this report.)*
 
 ---
 
@@ -85,9 +82,9 @@ graph TD
 Rather than asserting Big Data need purely from raw CSV file size (`5.17 GB`), we quantify **exactly how much RAM and disk space each pipeline stage consumes** using empirical single-node measurements (`[MEASURED]`) combined with explicit schema-aware extrapolation (`[ESTIMATED]`).
 
 ### 2.1. Measurement & Extrapolation Methodology
-1. **Isolated Subprocess Profiling (`[MEASURED]` — Joined Subset):** [`src/etl/experiment0_bigdata_justification.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment0_bigdata_justification.py) reads `1%`, `5%`, `10%`, `25%`, `50%`, and `100%` of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows, `17` cols) into fresh Python subprocesses via `pyarrow.ParquetDataset`, timing: (a) Parquet load, (b) `groupby("store_nbr")` aggregation, and (c) `sort_values(["store_nbr", "item_nbr", "date"]) + rolling(7).mean()`. Memory is logged via `df.memory_usage(deep=True)` (`DF Deep RAM`) and OS `resource.getrusage(RUSAGE_SELF).ru_maxrss` (`Peak OS RSS`), saved in [`experiment0_bigdata_justification.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.csv) and [`experiment0_bigdata_justification.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment0_bigdata_justification.json).
+1. **Isolated Subprocess Profiling (`[MEASURED]` — Joined Subset):** [`src/etl/experiment0_bigdata_justification.py`](../src/etl/experiment0_bigdata_justification.py) reads `1%`, `5%`, `10%`, `25%`, `50%`, and `100%` of `favorita_full_subset.parquet` (`100,751` to `10,075,199` rows, `17` cols) into fresh Python subprocesses via `pyarrow.ParquetDataset`, timing: (a) Parquet load, (b) `groupby("store_nbr")` aggregation, and (c) `sort_values(["store_nbr", "item_nbr", "date"]) + rolling(7).mean()`. Memory is logged via `df.memory_usage(deep=True)` (`DF Deep RAM`) and OS `resource.getrusage(RUSAGE_SELF).ru_maxrss` (`Peak OS RSS`), saved in [`experiment0_bigdata_justification.csv`](../src/ml_experiments/results/experiment0_bigdata_justification.csv) and [`experiment0_bigdata_justification.json`](../src/ml_experiments/results/experiment0_bigdata_justification.json).
    - *Measurement nuance:* At `100%` (`10.075M` rows), Pandas `DF Deep RAM` (`3,552.6 MB`) exceeds `Peak OS RSS` (`2,925.1 MB`) because `deep=True` sums per-element Python object headers across string columns (`city`, `state`, `family`, `store_type`, `holiday_type`), whereas OS `ru_maxrss` reflects shared/interned physical memory pages and PyArrow zero-copy buffer reuse.
-2. **Direct Post-Feature-Engineering Measurement (`[MEASURED]` — `27` Cols):** Running [`src/ml_experiments/features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py) on the live 3-worker Spark cluster generated `favorita_features.parquet` (**`9,653,492` rows × `27` cols** across `16` Snappy Parquet files after dropping the 28-day burn-in window = `95.81%` row retention). Measuring this artifact directly gives **`210.74 MB`** Parquet data (`212.39 MB` directory), **`4,310.2 MB`** Pandas Deep DF RAM, and **`3,434.0 MB`** load-only Peak OS RSS (`2.77 s` read, before sort or model training copies).
+2. **Direct Post-Feature-Engineering Measurement (`[MEASURED]` — `27` Cols):** Running [`src/ml_experiments/features.py`](../src/ml_experiments/features.py) on the live 3-worker Spark cluster generated `favorita_features.parquet` (**`9,653,492` rows × `27` cols** across `16` Snappy Parquet files after dropping the 28-day burn-in window = `95.81%` row retention). Measuring this artifact directly gives **`210.74 MB`** Parquet data (`212.39 MB` directory), **`4,310.2 MB`** Pandas Deep DF RAM, and **`3,434.0 MB`** load-only Peak OS RSS (`2.77 s` read, before sort or model training copies).
 3. **Extrapolation Formulas to Full `125.5M` Dataset (`[ESTIMATED]`):**
    - **Row scale factor (`10.075M → 125.5M`):** $k = 125,497,040 / 10,075,199 = \mathbf{12.456\times}$.
    - **Full Joined (`125.5M × 17 cols`):** Linearly scales 100% Subset `[MEASURED]` disk (`933.85 MB` CSV; `143.10 MB` Parquet), Pandas Deep RAM (`3,552.6 MB × 12.456 = 44,251.3 MB`), and Peak RSS (`2,925.1 MB × 12.456 = 36,435.2 MB`).
@@ -130,7 +127,7 @@ Rather than asserting Big Data need purely from raw CSV file size (`5.17 GB`), w
 
 ## 3. Representative Stratified Subset Selection Strategy (`[MEASURED]`)
 
-Rather than taking a random sample (which breaks daily time-series continuity for lag features), [`src/etl/02_subset_and_join.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/02_subset_and_join.py) executes a **two-dimensional stratified filter** over the 125.5M rows:
+Rather than taking a random sample (which breaks daily time-series continuity for lag features), [`src/etl/02_subset_and_join.py`](../src/etl/02_subset_and_join.py) executes a **two-dimensional stratified filter** over the 125.5M rows:
 
 1. **Temporal Filter (`2016-01-01` to `2017-08-15`):** Excludes pre-April 2014 rows where 21.6M `onpromotion` values are `NULL`, capturing ~1.5 years of complete, modern POS behavior.
 2. **Stratified Store Filter (10 Representative Stores):** Covers all 5 store types (`A`–`E`) and diverse Ecuadorian cities/clusters:
@@ -144,7 +141,7 @@ Rather than taking a random sample (which breaks daily time-series continuity fo
 
 ### 3.1. Subset Representativeness (`[MEASURED]` 10 Stores vs. All 54 Stores)
 
-To verify how accurately the 10-store subset represents the full Favorita network, we ran a Spark aggregation over all `125,497,040` raw POS records (`train.csv`, `stores.csv`, `items.csv`), persisted in [`src/ml_experiments/results/subset_representativeness.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/subset_representativeness.json):
+To verify how accurately the 10-store subset represents the full Favorita network, we ran a Spark aggregation over all `125,497,040` raw POS records (`train.csv`, `stores.csv`, `items.csv`), persisted in [`src/ml_experiments/results/subset_representativeness.json`](../src/ml_experiments/results/subset_representativeness.json):
 
 | Dimension | 10-Store Subset (`2016–2017`) | All 54 Stores (`2016–2017`) | All 54 Stores (`2013–2017`) |
 | :--- | :--- | :--- | :--- |
@@ -192,11 +189,11 @@ Every layer of the stack was selected against the specific bottlenecks of sparse
 
 ### 4.3. Deployment Topology & Live Verification (`[MEASURED]` Dec 1, 2026)
 
-Configured in [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml):
+Configured in [`docker/docker-compose.yml`](../docker/docker-compose.yml):
 - **Spark Master (`apache/spark:3.5.0-python3`):** RPC on port `7077`, Web UI on `8080`.
 - **Spark Workers (`1` to `3` nodes):** Container resource limits of `2.0 CPUs` and `3G` RAM (`deploy.resources.limits`), with active JVM executors tuned to **`1200m` (`1.2 GB`)** to fit host RAM.
 - **JupyterLab Driver (`jupyter/pyspark-notebook`):** `--driver-memory 1g`, connects to `spark://spark-master:7077`, exposes Spark driver UI on `4040`.
-- **Shared Bind Volumes (`./data`, `./src`):** Synchronized with `spark.hadoop.fs.permissions.umask-mode=000` in [`src/ml_experiments/common.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/common.py) to prevent cross-container UID permission errors.
+- **Shared Bind Volumes (`./data`, `./src`):** Synchronized with `spark.hadoop.fs.permissions.umask-mode=000` in [`src/ml_experiments/common.py`](../src/ml_experiments/common.py) to prevent cross-container UID permission errors.
 
 Running `Verify_3Workers_SubsetCount` across the 3-worker cluster verified `data/processed/favorita_full_subset.parquet` at **`10,075,199` rows** (`144 MB` total directory on disk). As shown in the Spark Master and Executors UIs below, each worker container is registered with `3.0 GiB` configured capacity (`9.0 GiB` cluster total) while active JVM executors run at **`1200.0 MiB` (`1.2 GB`)** (`540 MiB` Spark Storage Memory, `2` cores per executor):
 
@@ -215,8 +212,9 @@ Running `Verify_3Workers_SubsetCount` across the 3-worker cluster verified `data
 - Joined across `stores`, `items`, `oil`, `holidays_events`, and `transactions` (`transactions` excluded from ML features to prevent same-day leakage).
 
 ### 5.2. Single-Shuffle Calendar Window Feature Engineering
-Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *transactions* rather than 7 *calendar days*. In [`src/ml_experiments/features.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/features.py), we convert `date` to integer `day_idx = datediff(date, "2016-01-01")` and use `Window.partitionBy("store_nbr", "item_nbr").orderBy("day_idx").rangeBetween(...)`:
-- **Lag & Rolling Features (on $\log(1 + \text{unit\_sales})$):** `lag_7`, `lag_14`, `lag_28`, `rolling_mean_7`, `rolling_mean_28`.
+Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *transactions* rather than 7 *calendar days*. In `src/ml_experiments/features.py`, we convert `date` to integer `day_idx = datediff(date, "2016-01-01")` and use `Window.partitionBy("store_nbr", "item_nbr").orderBy("day_idx")` with calendar-day frames:
+- **Lag Features (`rangeBetween(-k, -k)`):** `lag_7`, `lag_14`, `lag_28` (exact calendar lookback on $\log(1 + \text{unit\_sales})$; missing days coalesce to `0.0`).
+- **Rolling Features (`rangeBetween(-n, -1)`):** `rolling_mean_7`, `rolling_mean_28` (mean over the previous $n$ calendar days excluding today, dividing `sum` by $n$ so missing zero-sale days are properly averaged as `0.0`).
 - **Single-Shuffle Execution:** Sharing the identical partition and sort specification allows Spark Catalyst to plan a **single `Exchange hashpartitioning(store_nbr, item_nbr)`** and local sort for all five window columns (`10,075,199` shuffled records, **`143.0 MiB` Shuffle Write / `143.1 MiB` Shuffle Read** observed in Spark UI SQL DAG & Stages).
 
 ![Spark UI SQL DAG — Single-Shuffle Exchange & Window Sort (143.0 MiB Shuffle)](images/spark_ui_exp3_sql_dag.png)
@@ -232,7 +230,7 @@ Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *tr
 
 ### 6.1. Experiment 1: Storage Footprint & Query Latency (`[MEASURED]`)
 
-We executed [`src/etl/experiment1_storage_benchmark.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/etl/experiment1_storage_benchmark.py) live on the 3-worker Spark cluster (`1200m` executor memory, 2 cores/executor, 10,075,199 verified rows). Uncompressed CSV (`favorita_full_subset.csv`, materialized in `43.71 s`) was compared against Snappy-compressed Parquet (`favorita_full_subset.parquet`). Each query ran 3 times with `spark.catalog.clearCache()` between runs; results are saved in [`src/ml_experiments/results/experiment1_storage_benchmark.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment1_storage_benchmark.json).
+We executed [`src/etl/experiment1_storage_benchmark.py`](../src/etl/experiment1_storage_benchmark.py) live on the 3-worker Spark cluster (`1200m` executor memory, 2 cores/executor, 10,075,199 verified rows). Uncompressed CSV (`favorita_full_subset.csv`, materialized in `43.71 s`) was compared against Snappy-compressed Parquet (`favorita_full_subset.parquet`). Each query ran 3 times with `spark.catalog.clearCache()` between runs; results are saved in [`src/ml_experiments/results/experiment1_storage_benchmark.json`](../src/ml_experiments/results/experiment1_storage_benchmark.json).
 
 ![Experiment 1: Storage Footprint & Query Latency [MEASURED]](images/chart1_storage_io.svg)
 
@@ -250,7 +248,7 @@ We executed [`src/etl/experiment1_storage_benchmark.py`](file:///Users/thienngoc
 
 ### 6.2. Experiment 2: Model Accuracy vs. Computational Cost (`[MEASURED]`)
 
-All results below are **directly measured empirical outputs** from [`src/ml_experiments/results/experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json) (single run at `run_at: 2026-11-25T09:57:19` with `seed=42` in [`train_models.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/train_models.py), `2` workers × `2` cores = 4 cores, `1200m` executor memory, `16` shuffle partitions, `9,354,342` train rows, `299,150` test rows; Spark UI screenshots from this 3.1-hour GBT run were not archived in the repository).
+All results below are **directly measured empirical outputs** from [`src/ml_experiments/results/experiment2_full.json`](../src/ml_experiments/results/experiment2_full.json) (single run at `run_at: 2026-11-25T09:57:19` with `seed=42` in [`train_models.py`](../src/ml_experiments/train_models.py), `2` workers × `2` cores = 4 cores, `1200m` executor memory, `16` shuffle partitions, `9,354,342` train rows, `299,150` test rows; Spark UI screenshots from this 3.1-hour GBT run were not archived in the repository).
 
 ![Experiment 2: Accuracy vs. Training Time [MEASURED]](images/chart2_model_tradeoff.svg)
 
@@ -273,7 +271,7 @@ All results below are **directly measured empirical outputs** from [`src/ml_expe
 
 ### 6.3. Experiment 3: Data Scalability Benchmark (`[MEASURED]`)
 
-We executed [`src/ml_experiments/run_pipeline.py`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/run_pipeline.py) sequentially via [`scripts/run_experiments_3_and_4.sh`](file:///Users/thienngocpham/Documents/Study/big_data_final/scripts/run_experiments_3_and_4.sh) across 2M, 5M, and 10M target rows on a fixed **2-worker** cluster (4 cores, `1200m` executor memory, 16 shuffle partitions). All logs are recorded in [`src/ml_experiments/results/pipeline_runs.csv`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/pipeline_runs.csv):
+We executed [`src/ml_experiments/run_pipeline.py`](../src/ml_experiments/run_pipeline.py) sequentially via [`scripts/run_experiments_3_and_4.sh`](../scripts/run_experiments_3_and_4.sh) across 2M, 5M, and 10M target rows on a fixed **2-worker** cluster (4 cores, `1200m` executor memory, 16 shuffle partitions). All logs are recorded in [`src/ml_experiments/results/pipeline_runs.csv`](../src/ml_experiments/results/pipeline_runs.csv):
 
 ![Experiment 3: Data Scalability & Stage Breakdown [MEASURED]](images/chart3_data_scalability.svg)
 
@@ -333,7 +331,7 @@ Running the same Random Forest configuration (`numTrees=30`, `maxDepth=10`, `max
 
 ### 7.1. Measured Resource Allocation & Execution by Worker Count (`[MEASURED]` 10M Subset)
 
-Per [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml), each worker container is capped at **`2` vCPUs / `3 GB` RAM**, while live benchmarks override JVM heap to `--executor-memory 1200m` (`1.2 GB`) and `--driver-memory 1g` (`1.0 GB` in `jupyter-pyspark`) so concurrent containers fit inside host RAM:
+Per [`docker/docker-compose.yml`](../docker/docker-compose.yml), each worker container is capped at **`2` vCPUs / `3 GB` RAM**, while live benchmarks override JVM heap to `--executor-memory 1200m` (`1.2 GB`) and `--driver-memory 1g` (`1.0 GB` in `jupyter-pyspark`) so concurrent containers fit inside host RAM:
 
 | Environment & Configuration | Workers (Total Exec Cores) | Configured Container Cap | Active JVM Heap (Exec + Driver) | Host Physical Envelope | Measured Runtime (RF End-to-End / Train) | Speedup & Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -397,8 +395,8 @@ Rather than asserting ungrounded savings, we define an explicit parameter-driven
 1. **One-Step-Ahead Test Evaluation:** For test dates after `2017-08-07`, `lag_7` and `rolling_mean_7` read actual recorded sales from earlier test days (`2017-08-01`–`07`). A true 15-day-ahead forecast requires lags $\ge 16$ days or recursive prediction.
 2. **Recorded-Sales-Only Subset:** Zero-sales `(store, item, date)` rows are omitted from the subset.
 3. **Date-Only Holiday Join:** `is_holiday` marks local/regional Ecuadorian holidays uniformly across all 10 stores.
-4. **Hardware Memory & Single-Host CPU Constraint (3G Configured vs. 1.2g Actual):** Although [`docker/docker-compose.yml`](file:///Users/thienngocpham/Documents/Study/big_data_final/docker/docker-compose.yml) allocates `3G` (`3072 MB`) per worker (`9 GB` across 3 workers), host RAM limits (~7.2 GB host in Exp 2; `5.784 GiB` Docker VM with `4` physical CPUs in Exp 3/4) force active JVM executors to **`1.2 GB` (`1200m`)** via `EXECUTOR_MEMORY=1200m` and cause 3-worker runs (`6` vCPUs) to oversubscribe the 4 physical VM CPUs. GBT also accumulated uncheckpointed RDD lineage across ~180 sequential depth passes (note: no Spark UI screenshot was archived from Exp 2 to verify disk spill, whereas Exp 4 Spark UI captures show `Disk Used = 0.0 B`).
-5. **Single-Run Variance in Experiment 2:** Because GBT training required `11,211.40 s` (~3.1 hours) on the resource-constrained host, [`experiment2_full.json`](file:///Users/thienngocpham/Documents/Study/big_data_final/src/ml_experiments/results/experiment2_full.json) reflects a **single deterministic run (`seed=42`)** rather than multi-seed/multi-trial averages (`mean ± std`), and lacks archived Spark UI screenshots from that 3.1h GBT execution. Wait-state OS/JVM background variance is therefore unquantified for Exp 2, though cross-run comparisons with Exp 3 (`10M`: `0.52337`) and Exp 4 (`2w`: `0.52340`) on RF confirm stable model accuracy within `0.09%` relative to Exp 2 (`0.52294`).
+4. **Hardware Memory & Single-Host CPU Constraint (3G Configured vs. 1.2g Actual):** Although [`docker/docker-compose.yml`](../docker/docker-compose.yml) allocates `3G` (`3072 MB`) per worker (`9 GB` across 3 workers), host RAM limits (~7.2 GB host in Exp 2; `5.784 GiB` Docker VM with `4` physical CPUs in Exp 3/4) force active JVM executors to **`1.2 GB` (`1200m`)** via `EXECUTOR_MEMORY=1200m` and cause 3-worker runs (`6` vCPUs) to oversubscribe the 4 physical VM CPUs. GBT also accumulated uncheckpointed RDD lineage across ~180 sequential depth passes (note: no Spark UI screenshot was archived from Exp 2 to verify disk spill, whereas Exp 4 Spark UI captures show `Disk Used = 0.0 B`).
+5. **Single-Run Variance in Experiment 2:** Because GBT training required `11,211.40 s` (~3.1 hours) on the resource-constrained host, [`experiment2_full.json`](../src/ml_experiments/results/experiment2_full.json) reflects a **single deterministic run (`seed=42`)** rather than multi-seed/multi-trial averages (`mean ± std`), and lacks archived Spark UI screenshots from that 3.1h GBT execution. Wait-state OS/JVM background variance is therefore unquantified for Exp 2, though cross-run comparisons with Exp 3 (`10M`: `0.52337`) and Exp 4 (`2w`: `0.52340`) on RF confirm stable model accuracy within `0.09%` relative to Exp 2 (`0.52294`).
 
 ### 8.3. Future Architectural Roadmap
 1. **Multi-Node Cloud Verification:** Re-run Experiment 4 on dedicated Cloud Dataproc nodes to eliminate single-host CPU oversubscription and validate multi-node speedup.
@@ -413,10 +411,50 @@ We designed, deployed, and empirically benchmarked an end-to-end distributed ret
 
 ---
 
+## AI Usage Declaration
+In accordance with academic integrity guidelines, generative AI tools (**Anthropic Claude** and **Google Gemini**) were used strictly as productivity assistants within clearly bounded scopes:
+- **AI-Assisted Scope:** Drafting Markdown/LaTeX formatting, structuring `scripts/generate_charts.py` (SVG rendering from CSVs), creating `scripts/run_experiments_3_and_4.sh` runner boilerplate, and converting the slide deck from Markdown to `.pptx`.
+- **Human-Verified & Team-Executed Scope:** All Spark ETL logic (`01_eda.ipynb`, `02_subset_and_join.py`), calendar-window feature engineering (`features.py`), model training and NWRMSLE evaluation (`train_models.py`), and all live cluster benchmarks (Experiments 0–4) were designed, executed on Docker/Spark, and cross-checked by the team against raw CSV/JSON logs (`src/ml_experiments/results/`) and Spark UI screenshots.
+
+---
+
 ## References
-1. Corporación Favorita Grocery Sales Forecasting. *Kaggle Competition Dataset*, 2017.
-2. Zaharia, M., et al. "Resilient Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing." *USENIX NSDI*, 2012.
-3. Meng, X., et al. "MLlib: Machine Learning in Apache Spark." *JMLR*, 2016.
-4. Armbrust, M., et al. "Spark SQL: Relational Data Processing in Spark." *ACM SIGMOD*, 2015.
-5. Syntetos, A. A., et al. "Supply Chain Forecasting: Best Practices & Benchmarking." *Int. J. Production Economics*, 2016.
-6. Google Cloud Platform. "Cloud Dataproc Pricing (`$0.010/vCPU-hr`), Compute Engine VM Pricing (`n2-standard-4/8`), Persistent Disk (`pd-balanced`), and Cloud Storage Pricing (`us-central1`)." *Google Cloud Documentation*, accessed December 2, 2026.
+1. Corporación Favorita Grocery Sales Forecasting. *Kaggle Competition Dataset*, 2017. Available: https://www.kaggle.com/competitions/favorita-grocery-sales-forecasting/data
+2. Apache Software Foundation. *Apache Spark 3.5.0 Documentation: Spark SQL, Window Functions, and MLlib*. Available: https://spark.apache.org/docs/3.5.0/
+3. Apache Software Foundation. *Apache Parquet Format Specification & Compression*. Available: https://parquet.apache.org/docs/
+4. Amdahl, G. M. "Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities." *AFIPS Conference Proceedings*, vol. 30, 1967, pp. 483–485.
+5. Karp, A. H., & Flatt, H. P. "Measuring Parallel Processor Performance." *Communications of the ACM*, vol. 33, no. 5, 1990, pp. 539–543.
+6. Zaharia, M., et al. "Resilient Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing." *USENIX NSDI*, 2012.
+7. Meng, X., et al. "MLlib: Machine Learning in Apache Spark." *JMLR*, 2016.
+8. Armbrust, M., et al. "Spark SQL: Relational Data Processing in Spark." *ACM SIGMOD*, 2015.
+9. Syntetos, A. A., et al. "Supply Chain Forecasting: Best Practices & Benchmarking." *Int. J. Production Economics*, 2016.
+10. Google Cloud Platform. "Cloud Dataproc Pricing (`$0.010/vCPU-hr`), Compute Engine VM Pricing (`n2-standard-4/8`), Persistent Disk (`pd-balanced`), and Cloud Storage Pricing (`us-central1`)." *Google Cloud Documentation*, accessed December 2, 2026. https://cloud.google.com/dataproc/pricing
+
+---
+
+## Appendix A: Cluster Configuration & Software Versions
+- **Container Images (`docker/docker-compose.yml`):**
+  - Master & 3 Workers: `apache/spark:3.5.0-python3` (`2.0` CPUs, `3G` deploy limit per worker).
+  - Driver / Notebook: `jupyter/pyspark-notebook:latest` (Java 17, Hadoop 3.3, Python 3.10/3.11).
+- **Runtime Spark Configuration (`src/ml_experiments/common.py`):**
+  - `spark.executor.memory=1200m`, `spark.driver.memory=1g` (overridden via env vars during Exp 1–4).
+  - `spark.executor.cores=2`, `spark.sql.shuffle.partitions=16`, `spark.hadoop.fs.permissions.umask-mode=000`.
+  - Random Forest & GBT deterministic seed: `seed=42`, `subsamplingRate=0.7`, `maxBins=64`.
+
+## Appendix B: Execution Logs & Spark UI Evidence
+All raw `[MEASURED]` outputs are committed under `src/ml_experiments/results/`:
+- `experiment0_bigdata_justification.csv/.json` — Pandas 1%–100% RAM/time profiling + 125.5M extrapolation.
+- `experiment1_storage_benchmark.csv/.json` — CSV vs. Snappy Parquet disk footprint & 3-run query latencies.
+- `experiment2_full.csv/.json` — Baseline, Ridge LR, Random Forest, and GBT evaluation (`9,354,342` train / `299,150` test).
+- `pipeline_runs.csv` & `pipeline_exp{3_2M,3_5M,3_10M,4_1w,4_2w,4_3w}.json` — Timestamped Exp 3 & 4 runs.
+- `subset_representativeness.json` — Full 54-store vs. 10-store comparison.
+- `docs/images/spark_ui_exp*.png` & `docs/images/screenshots/*.jpg` — Spark Master, Executors (`Disk Used = 0.0 B`), Stages, and SQL DAG captures.
+
+## Appendix C: Step-by-Step Reproducibility Guide
+Full commands are documented in `README.md` at the repository root:
+1. Place Kaggle CSVs in `data/raw/` and start cluster: `cd docker && docker compose up -d`.
+2. Run ETL (`02_subset_and_join.py`) → `data/processed/favorita_full_subset.parquet` (`10,075,199` rows).
+3. Run Exp 1 (`experiment1_storage_benchmark.py`) and Exp 0 (`experiment0_bigdata_justification.py`).
+4. Run Feature Engineering (`features.py`) and Exp 2 (`train_models.py`) with `EXECUTOR_MEMORY=1200m DRIVER_MEMORY=1g`.
+5. Run Exp 3 & 4: `./scripts/run_experiments_3_and_4.sh`.
+6. Regenerate SVG charts: `python3 scripts/generate_charts.py`.
