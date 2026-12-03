@@ -31,14 +31,14 @@
   - Grocery retail operates on razor-thin margins and high inventory volatility.
   - **Under-forecasting:** Stockouts, lost revenue, customer churn.
   - **Over-forecasting:** Severe financial waste from spoiled perishable foods.
-- **Why Single-Node Tools Fail:**
-  - Single-threaded Pandas / Scikit-Learn cannot load 5+ GB CSV files into memory without Out-Of-Memory (OOM) crashes.
-  - Feature calculations (multi-week lags & rolling averages) across millions of series demand distributed parallel computation.
+- **Why Single-Node Tools Fail (Exp 0 `[Measured]` + `[Estimated]`):**
+  - On 10.07M joined rows, Pandas consumes **4.05 GiB DF RAM** (`10.10 s` vs Spark Parquet `1.40 s`).
+  - Extrapolating to full **125.5M rows**: raw `train.csv` needs **16.92 GiB** peak RSS (`[Estimated]`), joined 17-col needs **50.43 GiB**, and 30-col features need **62.59–93.89 GiB** → immediate OOM on 8–16 GB hosts!
 - **Project Goal:**
   - Build a reproducible, distributed demand forecasting platform on Apache Spark, optimizing Normalized Weighted Root Mean Squared Logarithmic Error (NWRMSLE).
 
 > **Speaker Notes (Thành):**  
-> *"In modern retail supply chains, demand forecasting is critical. If a supermarket under-predicts demand, shelves go empty. If it over-predicts, fresh food spoils. However, solving this across an entire national retail network means crunching tens of millions of transactional records. Traditional tools like Pandas choke on datasets of this scale. Our mission was to deploy a distributed Big Data solution capable of processing, feature engineering, and training ML models efficiently at scale."*
+> *"In modern retail supply chains, demand forecasting is critical. Under-predicting leaves shelves empty; over-predicting spoils fresh food. Our Experiment 0 benchmark proves why single-node tools fail at national scale: while Pandas handles our 10-million-row subset in 10 seconds using 4 gigabytes of DataFrame memory, extrapolating our measured per-row footprint to all 125.5 million rows requires 16.9 gigabytes just to parse raw CSV, 50 gigabytes after joining, and up to 94 gigabytes after feature engineering—crashing standard laptops. Apache Spark solves this out-of-core across distributed workers."*
 
 ---
 
@@ -66,18 +66,18 @@
 ## Slide 4: Subset Strategy & Docker Architecture (1.5 min) — *Speaker: Thành*
 
 ### Slide Content:
-- **Representative Stratified Subset Strategy:**
-  - *Time Filter:* 2016-01-01 to 2017-08-15 (~1.5 years of pristine modern data, zero missing promotion values).
-  - *Spatial Stratification:* 10 representative stores covering all 5 store types (A, B, C, D, E) and diverse clusters across Ecuador.
-  - *Result:* **10,075,199 rows (~10M)**. Large enough to generate realistic distributed cluster pressure; small enough for rapid benchmarking.
-- **Containerized Distributed Spark Architecture:**
-  - **1 Spark Master Node:** Port 8080 (Web UI monitoring), port 7077 (RPC).
-  - **3 Spark Worker Nodes:** Enforced hardware quotas (`2 CPUs`, `3 GB RAM` per container) via Docker Compose.
-  - **1 JupyterLab Driver Node:** Interactive and `spark-submit` client.
-  - **Shared Docker Volume:** Cross-container access to raw and Parquet data.
+- **Representative Stratified Subset Strategy (Verified `[Measured]` vs All 54 Stores):**
+  - *Time Filter:* `2016-01-01` to `2017-08-15` (zero missing promotion values; `59.04M` rows across 54 stores).
+  - *Spatial Stratification:* `10` stores covering **5/5 store types (`A–E`)**, `8/17` clusters, `8/22` cities → **`10,075,199` rows (`17.07%` of rows)**.
+  - *Representativeness Proof:* Covers **99.7% of active items (`4,024/4,036`)** and **100% of families (`33/33`)**; identical median `unit_sales` (`4.0`), perishable share (`24.87%` vs `25.74%`), promo rate (`10.75%` vs `10.61%`), and top-5 family mix within ±0.6 pp. *(Limitation: equal tier allocation raises mean sales `9.90` vs `8.18`).*
+- **Containerized Distributed Spark 3.5.0 Architecture (`docker/docker-compose.yml`):**
+  - **1 Spark Master (`:8080`, `:7077`) + 3 Spark Workers** (`2 CPUs`, `3 GB RAM` limit each; `1.2g–2g` executor heap).
+  - **1 JupyterLab Driver (`:8888`, Spark UI `:4040`)** + shared `./data` & `./src` bind mounts.
+
+*(Visual: `docs/images/spark_master_8080.png`)*
 
 > **Speaker Notes (Thành):**  
-> *"Running 125 million rows repeatedly on personal laptops is inefficient. Therefore, we designed a smart two-dimensional stratified subset: filtering to the most recent 1.5 years and selecting 10 representative stores spanning every store tier and geographic region. This yielded a solid 10-million row subset. We deployed a full distributed cluster locally using Docker Compose, configuring 1 Master and 3 Workers with strict CPU and RAM limits to simulate real enterprise cloud nodes. Now, Tiến will walk you through data engineering and modeling."*
+> *"Rather than random sampling—which destroys time-series lags—we designed a two-dimensional stratified subset: the 2016–2017 clean-promotion window and 10 stores spanning all 5 corporate tiers A through E. Our validation across all 59 million 2016–2017 rows proves this 10-million-row subset covers 99.7% of active items, 100% of product families, and matches perishable and promotion rates within one percentage point, though equal tier sampling slightly raises mean unit sales from 8.18 to 9.90. We run this on a 5-container Docker Compose Spark 3.5.0 cluster—1 Master, 1 Driver, and 3 Workers with enforced CPU and RAM quotas. Now let's move to ETL and our storage benchmark."*
 
 ---
 
@@ -88,15 +88,15 @@
   - Clean returns: clamp `unit_sales < 0` to 0.
   - Window forward-fill for oil prices across weekends.
   - Multi-table join across 6 tables using PySpark SQL.
-- **Experiment 1 Results: CSV vs. Parquet (Snappy):**
-  - **Disk Footprint:** Reduced from **933.85 MiB to 143.10 MiB (↓ 84.7%)**.
-  - **Read + GroupBy Time:** Accelerated from **5.81 s (explicit schema) / 21.00 s (inferSchema) to 1.45 s (4.01× to 14.48× Faster)**.
-  - *Why?* Columnar storage, Snappy compression, dictionary encoding, column pruning, and Spark predicate pushdown.
+- **Experiment 1 Results (`[Measured]`, 3-Run Median): CSV vs. Parquet (Snappy):**
+  - **Disk Footprint:** Reduced from **933.85 MiB to 143.10 MiB (↓ 84.68%)**.
+  - **Read + GroupBy Median:** Accelerated from **9.34 s (explicit schema) / 19.84 s (inferSchema) to 2.02 s (4.62× to 9.82× Faster)**; Filtered pushdown query **6.40× faster** (`6.66 s → 1.04 s`, scanning `5.8 MiB` vs `941.1 MiB` on Spark UI).
+  - *Why?* Columnar pruning (3/17 cols), Snappy + dictionary/RLE encoding, footer schema, and predicate pushdown *(caveat: warm OS page cache on Runs 2–3 vs `13.40 s` cold Run 1)*.
 
-*(Visual: `docs/images/chart1_storage_io.svg`)*
+*(Visual: `docs/images/chart1_storage_io.svg` & `docs/images/spark_driver_4040_stages.png`)*
 
-> **Speaker Notes (Tiến):**  
-> *"Thank you, Thành. In the data engineering phase, we joined 6 relational tables and cleaned anomalies. In Experiment 1, we benchmarked storage: converting uncompressed CSV to columnar Parquet with Snappy compression reduced disk consumption by nearly 85% and accelerated Read + GroupBy execution by 4 times over explicit-schema CSV—and over 14 times over inferSchema CSV! This laid a high-performance foundation for our feature pipeline."*
+> **Speaker Notes (Tiến / Thành):**  
+> *"In the data engineering phase, we clamped negative returns, forward-filled oil prices, and joined 6 tables. In Experiment 1, measured across 3 repetitions using median latency, converting uncompressed CSV to Snappy Parquet reduced disk space by 84.68%—from 933.85 to 143.10 MiB—and accelerated Read plus GroupBy by 4.62 times over explicit-schema CSV and 9.82 times over inferSchema CSV. Spark UI Stages confirm Parquet read only 5.8 MiB for the filtered query versus 941 MiB for CSV."*
 
 ---
 
@@ -202,15 +202,16 @@
 ## Slide 11: Real-World Business Impact & ROI (0.5 min) — *Speaker: Thiện*
 
 ### Slide Content:
-- **From Baseline to Production Random Forest:**
-  - NWRMSLE dropped from **0.6301 to 0.5229 (↓ 17.0% relative error)**.
-- **Bottom-Line Financial Translation:**
-  - In national supermarket retail ($1B+ annual turnover), a 1% reduction in forecast error typically saves $2M–$5M annually by cutting spoiled dairy and produce while eliminating stockouts.
+- **From Baseline to Production Random Forest (`[Measured]`):**
+  - NWRMSLE dropped from **0.6301 to 0.5229 (↓ 17.0% relative weighted log-error)**.
+  - Prioritizes perishable SKUs via `1.25×` NWRMSLE weighting, directly supporting lower spoilage and fewer stockouts.
+- **Estimated Financial Impact (`[Estimated]` — Parameterized):**
+  - Exact dollar ROI depends on retailer revenue, perishable gross margin, and safety-stock policy and cannot be claimed without internal financial data.
 - **Resource Rightsizing:**
-  - Running optimized 2-worker or 3-worker Spark nodes provides predictable, cost-effective SLA completion in under 20 minutes.
+  - Running 2–3 worker Spark containers with `1200m–2g` executor heap fits cleanly within consumer hardware limits while completing training in ~21.6 minutes.
 
 > **Speaker Notes (Thiện):**  
-> *"To put this into financial perspective: our distributed model achieved a 17% error reduction over standard retail baselines. In a national supermarket chain with billions in sales, cutting demand forecast errors by even 1% saves millions in perishable waste and lost sales. Our cluster architecture delivers this accuracy within a 20-minute daily operational batch window."*
+> *"Our Random Forest model achieved a 17% relative NWRMSLE reduction over the rolling-mean baseline while prioritizing perishable items with a 1.25x weight. Because actual financial savings depend on store-level margins and replenishment policies, we report the verified error reduction cleanly rather than asserting unverified dollar figures."*
 
 ---
 

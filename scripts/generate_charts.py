@@ -3,26 +3,53 @@
 Generate publication-quality SVG charts for Big Data Final Report and Slides.
 Pure Python standard library — zero third-party dependencies required.
 """
+import json
 import os
 
 DOCS_IMG_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../docs/images"))
+EXP1_JSON_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../results/experiment1/experiment1_results.json"))
 os.makedirs(DOCS_IMG_DIR, exist_ok=True)
 
 # ----------------------------------------------------------------------
-# 1. Chart 1: Storage Benchmark (CSV vs Parquet)
+# 1. Chart 1: Storage Benchmark (CSV vs Parquet) — reads real JSON output
 # ----------------------------------------------------------------------
 def generate_chart1_storage():
-    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+    with open(EXP1_JSON_PATH, "r", encoding="utf-8") as f:
+        exp1 = json.load(f)
+
+    csv_mib = exp1["storage"]["csv_mib"]
+    pq_mib = exp1["storage"]["parquet_mib"]
+    red_pct = exp1["storage"]["size_reduction_pct"]
+    csv_exp_s = exp1["benchmarks"]["csv_explicit_schema"]["total_read_plus_groupby_s"]
+    csv_inf_s = exp1["benchmarks"]["csv_infer_schema"]["total_read_plus_groupby_s"]
+    pq_s = exp1["benchmarks"]["parquet_snappy"]["total_read_plus_groupby_s"]
+    sp_exp = exp1["speedups"]["vs_csv_explicit"]["total_read_plus_groupby"]
+    sp_inf = exp1["speedups"]["vs_csv_infer"]["total_read_plus_groupby"]
+    reps = exp1.get("repetitions", 3)
+
+    # Disk scale: max 1000 MiB -> 180 px (baseline y=260)
+    csv_h = round(min(180, csv_mib / 1000.0 * 180))
+    csv_y = 260 - csv_h
+    pq_h = round(max(8, pq_mib / 1000.0 * 180))
+    pq_y = 260 - pq_h
+
+    # Time scale: max 10 s -> 180 px (baseline y=260)
+    t_max = max(10.0, round(csv_exp_s + 1.0))
+    csv_t_h = round(csv_exp_s / t_max * 180)
+    csv_t_y = 260 - csv_t_h
+    pq_t_h = round(max(8, pq_s / t_max * 180))
+    pq_t_y = 260 - pq_t_h
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <rect width="800" height="450" fill="#f8fafc" rx="12"/>
-    <text x="400" y="45" text-anchor="middle" font-size="22" font-weight="bold" fill="#0f172a">Experiment 1: Storage Footprint &amp; Read I/O Benchmark</text>
-    <text x="400" y="70" text-anchor="middle" font-size="14" fill="#64748b">10-Store Representative Subset (10.07M rows, 3 Workers / 6 Cores) | CSV vs. Parquet (Snappy)</text>
+    <text x="400" y="42" text-anchor="middle" font-size="22" font-weight="bold" fill="#0f172a">Experiment 1: Storage Footprint &amp; Read I/O Benchmark [Measured]</text>
+    <text x="400" y="68" text-anchor="middle" font-size="13" fill="#64748b">10-Store Subset (10.07M rows, 3 Workers / 6 Cores) | Median of {reps} Runs | CSV vs. Parquet (Snappy)</text>
 
     <!-- Subplot 1: File Size (MiB) -->
     <g transform="translate(60, 100)">
-        <text x="140" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Disk Footprint (MiB)</text>
+        <text x="140" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Disk Footprint (MiB, Measured)</text>
         <line x1="40" y1="260" x2="280" y2="260" stroke="#cbd5e1" stroke-width="2"/>
         
-        <!-- Grid lines (0 to 1000 MiB -> 180 px, 0.18 px/MiB) -->
         <line x1="40" y1="215" x2="280" y2="215" stroke="#f1f5f9" stroke-width="1"/>
         <text x="35" y="220" text-anchor="end" font-size="11" fill="#94a3b8">250</text>
         <line x1="40" y1="170" x2="280" y2="170" stroke="#f1f5f9" stroke-width="1"/>
@@ -32,55 +59,51 @@ def generate_chart1_storage():
         <line x1="40" y1="80" x2="280" y2="80" stroke="#f1f5f9" stroke-width="1"/>
         <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">1000</text>
         
-        <!-- Bars -->
-        <!-- CSV: 933.85 MiB -> height: 168 -> y: 92 -->
-        <rect x="75" y="92" width="60" height="168" fill="#ef4444" rx="4"/>
-        <text x="105" y="82" text-anchor="middle" font-size="13" font-weight="bold" fill="#b91c1c">933.9 MiB</text>
+        <rect x="75" y="{csv_y}" width="60" height="{csv_h}" fill="#ef4444" rx="4"/>
+        <text x="105" y="{csv_y - 10}" text-anchor="middle" font-size="13" font-weight="bold" fill="#b91c1c">{csv_mib:.2f} MiB</text>
         <text x="105" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Raw CSV</text>
         
-        <!-- Parquet: 143.10 MiB -> height: 26 -> y: 234 -->
-        <rect x="185" y="234" width="60" height="26" fill="#10b981" rx="4"/>
-        <text x="215" y="224" text-anchor="middle" font-size="13" font-weight="bold" fill="#047857">143.1 MiB</text>
+        <rect x="185" y="{pq_y}" width="60" height="{pq_h}" fill="#10b981" rx="4"/>
+        <text x="215" y="{pq_y - 10}" text-anchor="middle" font-size="13" font-weight="bold" fill="#047857">{pq_mib:.2f} MiB</text>
         <text x="215" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Parquet</text>
 
-        <!-- Badge -->
-        <rect x="155" y="120" width="120" height="28" rx="14" fill="#d1fae5"/>
-        <text x="215" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#065f46">↓ 84.7% Smaller</text>
+        <rect x="155" y="120" width="126" height="28" rx="14" fill="#d1fae5"/>
+        <text x="218" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#065f46">↓ {red_pct:.2f}% Smaller</text>
     </g>
 
     <!-- Subplot 2: Read + GroupBy Scan Time (s) -->
     <g transform="translate(420, 100)">
-        <text x="160" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Read + GroupBy Time (Seconds)</text>
+        <text x="160" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">Read + GroupBy Median (s, Measured)</text>
         <line x1="40" y1="260" x2="300" y2="260" stroke="#cbd5e1" stroke-width="2"/>
 
-        <!-- Grid lines (0 to 6 s -> 180 px, 30 px/s) -->
-        <line x1="40" y1="200" x2="300" y2="200" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="205" text-anchor="end" font-size="11" fill="#94a3b8">2s</text>
-        <line x1="40" y1="140" x2="300" y2="140" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="145" text-anchor="end" font-size="11" fill="#94a3b8">4s</text>
+        <line x1="40" y1="224" x2="300" y2="224" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="229" text-anchor="end" font-size="11" fill="#94a3b8">2s</text>
+        <line x1="40" y1="188" x2="300" y2="188" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="193" text-anchor="end" font-size="11" fill="#94a3b8">4s</text>
+        <line x1="40" y1="152" x2="300" y2="152" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="157" text-anchor="end" font-size="11" fill="#94a3b8">6s</text>
+        <line x1="40" y1="116" x2="300" y2="116" stroke="#f1f5f9" stroke-width="1"/>
+        <text x="35" y="121" text-anchor="end" font-size="11" fill="#94a3b8">8s</text>
         <line x1="40" y1="80" x2="300" y2="80" stroke="#f1f5f9" stroke-width="1"/>
-        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">6s</text>
+        <text x="35" y="85" text-anchor="end" font-size="11" fill="#94a3b8">10s</text>
 
-        <!-- CSV (explicit schema): 5.81 s -> height: 174 -> y = 86 -->
-        <rect x="85" y="86" width="60" height="174" fill="#f97316" rx="4"/>
-        <text x="115" y="76" text-anchor="middle" font-size="13" font-weight="bold" fill="#c2410c">5.81 s</text>
+        <rect x="85" y="{csv_t_y}" width="60" height="{csv_t_h}" fill="#f97316" rx="4"/>
+        <text x="115" y="{csv_t_y - 10}" text-anchor="middle" font-size="13" font-weight="bold" fill="#c2410c">{csv_exp_s:.2f} s</text>
         <text x="115" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">CSV (Schema)</text>
 
-        <!-- Parquet: 1.45 s -> height: 44 -> y = 216 -->
-        <rect x="195" y="216" width="60" height="44" fill="#3b82f6" rx="4"/>
-        <text x="225" y="206" text-anchor="middle" font-size="13" font-weight="bold" fill="#1d4ed8">1.45 s</text>
+        <rect x="195" y="{pq_t_y}" width="60" height="{pq_t_h}" fill="#3b82f6" rx="4"/>
+        <text x="225" y="{pq_t_y - 10}" text-anchor="middle" font-size="13" font-weight="bold" fill="#1d4ed8">{pq_s:.2f} s</text>
         <text x="225" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#334155">Parquet</text>
 
-        <!-- Badge -->
         <rect x="170" y="120" width="115" height="28" rx="14" fill="#dbeafe"/>
-        <text x="227" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">⚡ 4.01× Faster</text>
+        <text x="227" y="139" text-anchor="middle" font-size="12" font-weight="bold" fill="#1e40af">⚡ {sp_exp:.2f}× Faster</text>
     </g>
 
-    <text x="400" y="420" text-anchor="middle" font-size="12" fill="#64748b">Key Finding: Columnar pruning &amp; Snappy compression save 84.7% disk space and run 4.01× faster (14.48× vs CSV inferSchema 21.00s).</text>
+    <text x="400" y="420" text-anchor="middle" font-size="12" fill="#64748b">[Measured] Columnar pruning &amp; Snappy save {red_pct:.2f}% disk and run {sp_exp:.2f}× faster ({sp_inf:.2f}× vs CSV inferSchema {csv_inf_s:.2f}s).</text>
 </svg>"""
     with open(os.path.join(DOCS_IMG_DIR, "chart1_storage_io.svg"), "w") as f:
         f.write(svg)
-    print("✅ Created chart1_storage_io.svg")
+    print("✅ Created chart1_storage_io.svg from real JSON")
 
 # ----------------------------------------------------------------------
 # 2. Chart 2: Model Accuracy vs Training Cost Trade-off

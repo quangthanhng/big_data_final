@@ -1,0 +1,129 @@
+{
+  "run_at": "2026-12-03T14:48:22",
+  "full_raw_train_rows": 125497040,
+  "pandas_subset_17col_measured": [
+    {
+      "status": "MEASURED",
+      "rows": 100752,
+      "cols": 17,
+      "load_s": 0.932,
+      "groupby_s": 0.006,
+      "total_s": 0.938,
+      "df_memory_mib": 42.53,
+      "rss_before_mib": 101.82,
+      "rss_after_mib": 252.6,
+      "peak_rss_mib": 518.85,
+      "peak_rss_delta_mib": 417.02,
+      "bytes_per_row_df": 442.62,
+      "bytes_per_row_peak_rss": 4340.17,
+      "label": "subset_1pct (~100k)"
+    },
+    {
+      "status": "MEASURED",
+      "rows": 1007521,
+      "cols": 17,
+      "load_s": 0.725,
+      "groupby_s": 0.047,
+      "total_s": 0.773,
+      "df_memory_mib": 414.59,
+      "rss_before_mib": 101.93,
+      "rss_after_mib": 233.42,
+      "peak_rss_mib": 518.77,
+      "peak_rss_delta_mib": 416.84,
+      "bytes_per_row_df": 431.48,
+      "bytes_per_row_peak_rss": 433.83,
+      "label": "subset_10pct (~1M)"
+    },
+    {
+      "status": "MEASURED",
+      "rows": 3022562,
+      "cols": 17,
+      "load_s": 2.438,
+      "groupby_s": 0.128,
+      "total_s": 2.566,
+      "df_memory_mib": 1243.76,
+      "rss_before_mib": 101.89,
+      "rss_after_mib": 539.47,
+      "peak_rss_mib": 912.19,
+      "peak_rss_delta_mib": 810.3,
+      "bytes_per_row_df": 431.48,
+      "bytes_per_row_peak_rss": 281.11,
+      "label": "subset_30pct (~3M)"
+    },
+    {
+      "status": "MEASURED",
+      "rows": 5037599,
+      "cols": 17,
+      "load_s": 4.043,
+      "groupby_s": 0.236,
+      "total_s": 4.279,
+      "df_memory_mib": 2072.92,
+      "rss_before_mib": 101.95,
+      "rss_after_mib": 823.58,
+      "peak_rss_mib": 1368.24,
+      "peak_rss_delta_mib": 1266.29,
+      "bytes_per_row_df": 431.48,
+      "bytes_per_row_peak_rss": 263.58,
+      "label": "subset_50pct (~5M)"
+    },
+    {
+      "status": "MEASURED",
+      "rows": 10075199,
+      "cols": 17,
+      "load_s": 9.529,
+      "groupby_s": 0.574,
+      "total_s": 10.104,
+      "df_memory_mib": 4145.87,
+      "rss_before_mib": 101.84,
+      "rss_after_mib": 1573.99,
+      "peak_rss_mib": 2679.74,
+      "peak_rss_delta_mib": 2577.9,
+      "bytes_per_row_df": 431.48,
+      "bytes_per_row_peak_rss": 268.3,
+      "label": "subset_100pct (~10.07M)"
+    }
+  ],
+  "pandas_raw_6col_2M_measured": {
+    "status": "MEASURED",
+    "rows": 2000000,
+    "cols": 6,
+    "load_s": 0.529,
+    "groupby_s": 0.04,
+    "total_s": 0.569,
+    "df_memory_mib": 204.09,
+    "rss_before_mib": 102.02,
+    "rss_after_mib": 241.91,
+    "peak_rss_mib": 378.13,
+    "peak_rss_delta_mib": 276.11,
+    "bytes_per_row_df": 107.0,
+    "bytes_per_row_peak_rss": 144.76,
+    "label": "raw_train_2M_6cols"
+  },
+  "spark_10M_subset_measured": {
+    "spark_csv_explicit_groupby_s": 5.461,
+    "spark_parquet_groupby_s": 1.397,
+    "groups": 316
+  },
+  "extrapolations_125_5M_estimated": {
+    "raw_train_6cols": {
+      "status": "Estimated",
+      "formula_df_ram": "125,497,040 rows * 107.0 B/row / 1024^3",
+      "estimated_df_ram_gib": 12.51,
+      "formula_peak_rss": "125,497,040 rows * 144.76 B/row (incl. read_csv parser buffer) / 1024^3",
+      "estimated_peak_rss_gib": 16.92
+    },
+    "joined_17cols": {
+      "status": "Estimated",
+      "formula_df_ram": "125,497,040 rows * 431.48 B/row (measured at 10,075,199 rows) / 1024^3",
+      "estimated_df_ram_gib": 50.43,
+      "estimated_peak_rss_gib": 31.36,
+      "estimated_linear_runtime_s": 125.9
+    },
+    "feature_engineered_30cols": {
+      "status": "Estimated",
+      "assumptions": "Adds 13 int64/float64 lag, rolling, calendar, label, weight columns (+104 B/row over joined 17-col DF) and 1.5x peak working multiplier for groupby/sort/model matrix materialization.",
+      "estimated_df_ram_gib": 62.59,
+      "estimated_peak_working_ram_gib": 93.89
+    }
+  }
+}

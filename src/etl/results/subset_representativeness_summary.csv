@@ -1,0 +1,11 @@
+metric,all_54_stores_2016_2017,subset_10_stores_2016_2017
+stores_count,54,10
+store_types_covered,5,5
+clusters_covered,17,8
+cities_covered,22,8
+rows_2016_2017,59038132,10075199
+distinct_items,4036,4024
+mean_unit_sales,8.1801,9.9013
+median_unit_sales,4.0,4.0
+perishable_pct,25.74,24.87
+onpromotion_pct,10.61,10.75

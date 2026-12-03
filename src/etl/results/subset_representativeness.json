@@ -1,0 +1,216 @@
+{
+  "run_at": "2026-12-03T14:45:32",
+  "elapsed_s": 1106.29,
+  "dataset_counts": {
+    "raw_train_csv_rows": 125497040,
+    "subset_parquet_rows": 10075199,
+    "post_burnin_feature_rows": 9653492,
+    "train_split_rows": 9354342,
+    "test_split_rows": 299150
+  },
+  "store_coverage": {
+    "all_stores": 54,
+    "subset_stores": 10,
+    "all_clusters": 17,
+    "subset_clusters": 8,
+    "all_cities": 22,
+    "subset_cities": 8,
+    "type_distribution": [
+      {
+        "store_type": "A",
+        "all_54_count": 9,
+        "all_54_pct": 16.67,
+        "subset_10_count": 2,
+        "subset_10_pct": 20.0
+      },
+      {
+        "store_type": "B",
+        "all_54_count": 8,
+        "all_54_pct": 14.81,
+        "subset_10_count": 2,
+        "subset_10_pct": 20.0
+      },
+      {
+        "store_type": "C",
+        "all_54_count": 15,
+        "all_54_pct": 27.78,
+        "subset_10_count": 2,
+        "subset_10_pct": 20.0
+      },
+      {
+        "store_type": "D",
+        "all_54_count": 18,
+        "all_54_pct": 33.33,
+        "subset_10_count": 2,
+        "subset_10_pct": 20.0
+      },
+      {
+        "store_type": "E",
+        "all_54_count": 4,
+        "all_54_pct": 7.41,
+        "subset_10_count": 2,
+        "subset_10_pct": 20.0
+      }
+    ]
+  },
+  "period_2016_2017_comparison": {
+    "all_54_stores": {
+      "rows": 59038132,
+      "distinct_items": 4036,
+      "distinct_families": 33,
+      "mean_unit_sales": 8.1801,
+      "std_unit_sales": 26.8836,
+      "median_unit_sales": 4.0,
+      "perishable_pct": 25.74,
+      "onpromotion_pct": 10.61,
+      "total_unit_sales": 482935810.77
+    },
+    "subset_10_stores": {
+      "rows": 10075199,
+      "distinct_items": 4024,
+      "distinct_families": 33,
+      "mean_unit_sales": 9.9013,
+      "std_unit_sales": 25.2689,
+      "median_unit_sales": 4.0,
+      "perishable_pct": 24.87,
+      "onpromotion_pct": 10.75,
+      "total_unit_sales": 99757283.24
+    },
+    "subset_share_of_rows_pct": 17.07,
+    "subset_share_of_sales_pct": 20.66
+  },
+  "top_families_comparison": [
+    {
+      "family": "GROCERY I",
+      "all_54_pct": 34.85,
+      "subset_10_pct": 35.06
+    },
+    {
+      "family": "BEVERAGES",
+      "all_54_pct": 15.65,
+      "subset_10_pct": 15.76
+    },
+    {
+      "family": "CLEANING",
+      "all_54_pct": 11.9,
+      "subset_10_pct": 12.24
+    },
+    {
+      "family": "PRODUCE",
+      "all_54_pct": 7.57,
+      "subset_10_pct": 7.01
+    },
+    {
+      "family": "DAIRY",
+      "all_54_pct": 7.2,
+      "subset_10_pct": 7.05
+    },
+    {
+      "family": "PERSONAL CARE",
+      "all_54_pct": 3.64,
+      "subset_10_pct": 3.67
+    },
+    {
+      "family": "BREAD/BAKERY",
+      "all_54_pct": 3.47,
+      "subset_10_pct": 3.52
+    },
+    {
+      "family": "HOME CARE",
+      "all_54_pct": 3.04,
+      "subset_10_pct": 3.09
+    }
+  ],
+  "selected_stores_detail": [
+    {
+      "store_nbr": 44,
+      "city": "Quito",
+      "store_type": "A",
+      "cluster": 5,
+      "rows": 1599702,
+      "mean_unit_sales": 16.789,
+      "perishable_pct": 27.03
+    },
+    {
+      "store_nbr": 52,
+      "city": "Manta",
+      "store_type": "A",
+      "cluster": 11,
+      "rows": 290581,
+      "mean_unit_sales": 9.279,
+      "perishable_pct": 26.9
+    },
+    {
+      "store_nbr": 11,
+      "city": "Cayambe",
+      "store_type": "B",
+      "cluster": 6,
+      "rows": 1160513,
+      "mean_unit_sales": 10.081,
+      "perishable_pct": 22.27
+    },
+    {
+      "store_nbr": 31,
+      "city": "Babahoyo",
+      "store_type": "B",
+      "cluster": 10,
+      "rows": 1064172,
+      "mean_unit_sales": 7.199,
+      "perishable_pct": 22.87
+    },
+    {
+      "store_nbr": 14,
+      "city": "Riobamba",
+      "store_type": "C",
+      "cluster": 7,
+      "rows": 823648,
+      "mean_unit_sales": 5.717,
+      "perishable_pct": 20.55
+    },
+    {
+      "store_nbr": 30,
+      "city": "Guayaquil",
+      "store_type": "C",
+      "cluster": 3,
+      "rows": 709438,
+      "mean_unit_sales": 4.583,
+      "perishable_pct": 22.3
+    },
+    {
+      "store_nbr": 3,
+      "city": "Quito",
+      "store_type": "D",
+      "cluster": 8,
+      "rows": 1543582,
+      "mean_unit_sales": 14.487,
+      "perishable_pct": 27.19
+    },
+    {
+      "store_nbr": 25,
+      "city": "Salinas",
+      "store_type": "D",
+      "cluster": 1,
+      "rows": 862469,
+      "mean_unit_sales": 5.556,
+      "perishable_pct": 30.47
+    },
+    {
+      "store_nbr": 28,
+      "city": "Guayaquil",
+      "store_type": "E",
+      "cluster": 10,
+      "rows": 1093294,
+      "mean_unit_sales": 7.739,
+      "perishable_pct": 24.39
+    },
+    {
+      "store_nbr": 43,
+      "city": "Esmeraldas",
+      "store_type": "E",
+      "cluster": 10,
+      "rows": 927800,
+      "mean_unit_sales": 7.835,
+      "perishable_pct": 23.35
+    }
+  ]
+}
