@@ -1,5 +1,8 @@
 {
-  "run_at": "2026-12-01T14:09:48",
+  "run_at": "2026-12-03T14:53:14",
+  "repetitions": 3,
+  "aggregation_stat": "median (min and all runs also recorded)",
+  "page_cache_note": "Executed inside containerized Linux VM without dropping host OS page cache; Run 1 reflects initial read while Runs 2-3 reflect warm page cache.",
   "cluster": {
     "master": "spark://spark-master:7077",
     "executors": 3,
@@ -17,49 +20,202 @@
     "parquet_files": 10,
     "size_reduction_pct": 84.68,
     "compression_ratio": 0.153,
-    "csv_export_s": 16.47
+    "csv_export_s": null
   },
   "benchmarks": {
     "csv_infer_schema": {
       "rows": 10075199,
       "groups": 316,
       "filtered_groups": 63,
-      "read_count_s": 10.3,
-      "groupby_query_s": 10.7,
-      "filtered_query_s": 14.31,
-      "total_read_plus_groupby_s": 21.0
+      "repetitions": 3,
+      "runs": [
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 10.31,
+          "groupby_query_s": 9.53,
+          "filtered_query_s": 9.6,
+          "total_read_plus_groupby_s": 19.84,
+          "run": 1
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 7.06,
+          "groupby_query_s": 12.02,
+          "filtered_query_s": 21.73,
+          "total_read_plus_groupby_s": 19.08,
+          "run": 2
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 53.85,
+          "groupby_query_s": 24.93,
+          "filtered_query_s": 21.6,
+          "total_read_plus_groupby_s": 78.78,
+          "run": 3
+        }
+      ],
+      "min": {
+        "read_count_s": 7.06,
+        "groupby_query_s": 9.53,
+        "filtered_query_s": 9.6,
+        "total_read_plus_groupby_s": 19.08
+      },
+      "median": {
+        "read_count_s": 10.31,
+        "groupby_query_s": 12.02,
+        "filtered_query_s": 21.6,
+        "total_read_plus_groupby_s": 19.84
+      },
+      "mean": {
+        "read_count_s": 23.74,
+        "groupby_query_s": 15.49,
+        "filtered_query_s": 17.64,
+        "total_read_plus_groupby_s": 39.23
+      },
+      "read_count_s": 10.31,
+      "groupby_query_s": 12.02,
+      "filtered_query_s": 21.6,
+      "total_read_plus_groupby_s": 19.84
     },
     "csv_explicit_schema": {
       "rows": 10075199,
       "groups": 316,
       "filtered_groups": 63,
-      "read_count_s": 1.3,
-      "groupby_query_s": 4.51,
-      "filtered_query_s": 3.53,
-      "total_read_plus_groupby_s": 5.81
+      "repetitions": 3,
+      "runs": [
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 2.36,
+          "groupby_query_s": 6.21,
+          "filtered_query_s": 6.66,
+          "total_read_plus_groupby_s": 8.57,
+          "run": 1
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 1.83,
+          "groupby_query_s": 8.03,
+          "filtered_query_s": 6.4,
+          "total_read_plus_groupby_s": 9.86,
+          "run": 2
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 1.49,
+          "groupby_query_s": 7.85,
+          "filtered_query_s": 13.75,
+          "total_read_plus_groupby_s": 9.34,
+          "run": 3
+        }
+      ],
+      "min": {
+        "read_count_s": 1.49,
+        "groupby_query_s": 6.21,
+        "filtered_query_s": 6.4,
+        "total_read_plus_groupby_s": 8.57
+      },
+      "median": {
+        "read_count_s": 1.83,
+        "groupby_query_s": 7.85,
+        "filtered_query_s": 6.66,
+        "total_read_plus_groupby_s": 9.34
+      },
+      "mean": {
+        "read_count_s": 1.89,
+        "groupby_query_s": 7.36,
+        "filtered_query_s": 8.94,
+        "total_read_plus_groupby_s": 9.26
+      },
+      "read_count_s": 1.83,
+      "groupby_query_s": 7.85,
+      "filtered_query_s": 6.66,
+      "total_read_plus_groupby_s": 9.34
     },
     "parquet_snappy": {
       "rows": 10075199,
       "groups": 316,
       "filtered_groups": 63,
-      "read_count_s": 0.49,
-      "groupby_query_s": 0.96,
-      "filtered_query_s": 0.88,
-      "total_read_plus_groupby_s": 1.45
+      "repetitions": 3,
+      "runs": [
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 4.52,
+          "groupby_query_s": 8.88,
+          "filtered_query_s": 2.87,
+          "total_read_plus_groupby_s": 13.4,
+          "run": 1
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 0.43,
+          "groupby_query_s": 1.59,
+          "filtered_query_s": 1.04,
+          "total_read_plus_groupby_s": 2.02,
+          "run": 2
+        },
+        {
+          "rows": 10075199,
+          "groups": 316,
+          "filtered_groups": 63,
+          "read_count_s": 0.36,
+          "groupby_query_s": 1.41,
+          "filtered_query_s": 0.76,
+          "total_read_plus_groupby_s": 1.77,
+          "run": 3
+        }
+      ],
+      "min": {
+        "read_count_s": 0.36,
+        "groupby_query_s": 1.41,
+        "filtered_query_s": 0.76,
+        "total_read_plus_groupby_s": 1.77
+      },
+      "median": {
+        "read_count_s": 0.43,
+        "groupby_query_s": 1.59,
+        "filtered_query_s": 1.04,
+        "total_read_plus_groupby_s": 2.02
+      },
+      "mean": {
+        "read_count_s": 1.77,
+        "groupby_query_s": 3.96,
+        "filtered_query_s": 1.56,
+        "total_read_plus_groupby_s": 5.73
+      },
+      "read_count_s": 0.43,
+      "groupby_query_s": 1.59,
+      "filtered_query_s": 1.04,
+      "total_read_plus_groupby_s": 2.02
     }
   },
   "speedups": {
     "vs_csv_infer": {
-      "read_count": 21.02,
-      "groupby_query": 11.15,
-      "filtered_query": 16.26,
-      "total_read_plus_groupby": 14.48
+      "read_count": 23.98,
+      "groupby_query": 7.56,
+      "filtered_query": 20.77,
+      "total_read_plus_groupby": 9.82
     },
     "vs_csv_explicit": {
-      "read_count": 2.65,
-      "groupby_query": 4.7,
-      "filtered_query": 4.01,
-      "total_read_plus_groupby": 4.01
+      "read_count": 4.26,
+      "groupby_query": 4.94,
+      "filtered_query": 6.4,
+      "total_read_plus_groupby": 4.62
     }
   }
 }

@@ -16,25 +16,30 @@ big_data_final/
 │   └── docker-compose.yml             # 1 Spark Master + 3 Spark Workers + JupyterLab driver
 ├── src/
 │   ├── etl/
-│   │   ├── 01_eda.ipynb               # Full 125.5M-row 5V EDA on Spark
-│   │   ├── 02_subset_and_join.py      # 2D stratified filter (10 stores, 2016–2017) + 6-table join
+│   │   ├── 01_eda.ipynb                # Full 125.5M-row 5V EDA on Spark
+│   │   ├── 02_subset_and_join.py       # 2D stratified filter (10 stores, 2016–2017) + 6-table join
+│   │   ├── subset_representativeness.py# 10-store vs. 54-store quantitative validation
 │   │   ├── experiment0_bigdata_justification.py  # Pandas 1%–100% RAM/time profiling + 125.5M extrapolation
-│   │   └── experiment1_storage_benchmark.py      # CSV vs. Snappy Parquet size & query latency (3 runs)
+│   │   ├── experiment1_storage_benchmark.py      # CSV vs. Snappy Parquet size & query latency (3 runs)
+│   │   └── results/                    # ETL / Exp 0 / Exp 1 & subset representativeness logs
 │   └── ml_experiments/
-│       ├── common.py                  # SparkSession config, time-split dates, umask-mode=000
-│       ├── make_dev_sample.py         # Deterministic series-preserving 1% dev sample
-│       ├── features.py                # Single-shuffle Window.rangeBetween lag/rolling features
-│       ├── train_models.py            # Exp 2: Baseline, Ridge LR, Random Forest, GBT (seed=42)
-│       ├── run_pipeline.py            # Exp 3 & 4: End-to-end benchmark runner
-│       └── results/                   # Measured CSV/JSON logs & markdown summaries
+│       ├── common.py                   # SparkSession config, time-split dates, umask-mode=000
+│       ├── make_dev_sample.py          # Deterministic series-preserving 1% dev sample
+│       ├── features.py                 # Single-shuffle Window.rangeBetween lag/rolling features
+│       ├── train_models.py             # Exp 2: Baseline, Ridge LR, Random Forest, GBT (seed=42)
+│       ├── run_pipeline.py             # Exp 3 & 4: End-to-end benchmark runner
+│       └── results/                    # Measured CSV/JSON logs & markdown summaries
+├── results/
+│   └── experiment1/                    # Supplementary Exp 1 benchmark summary + Spark UI captures
 ├── scripts/
-│   ├── run_experiments_3_and_4.sh     # Automated Exp 3 (2M/5M/10M) & Exp 4 (1/2/3 workers) runner
-│   └── generate_charts.py             # Generates 4 SVG charts dynamically from measured CSVs
+│   ├── run_experiments_3_and_4.sh      # Automated Exp 3 (2M/5M/10M) & Exp 4 (1/2/3 workers) runner
+│   └── generate_charts.py              # Generates 4 SVG charts dynamically from measured CSVs
 ├── docs/
-│   ├── FINAL_REPORT_EN.md             # Full academic report (with Appendices A–C, AI Usage, References)
-│   ├── PRESENTATION_SLIDES_EN.md      # 15-minute presentation script & slide deck source
-│   └── images/                        # Generated SVG charts + Spark UI screenshots
-└── archive_simulated/                 # Archived pre-measured simulation files (kept separate from results/)
+│   ├── FINAL_REPORT_EN.md              # Full academic report (with Appendices A–C, AI Usage, References)
+│   ├── PRESENTATION_SLIDES_EN.md       # 15-minute presentation script & slide deck source
+│   ├── THANH_PRESENTATION_GUIDE.md     # Thành speaker script, live demo & Q&A guide
+│   └── images/                         # Generated SVG charts + Spark UI screenshots
+└── archive_simulated/                  # Archived pre-measured simulation files (kept separate from results/)
 ```
 
 ---
@@ -88,6 +93,9 @@ docker compose up -d
 ```bash
 docker exec -it jupyter-pyspark spark-submit /home/jovyan/src/etl/02_subset_and_join.py
 # Output: data/processed/favorita_full_subset.parquet (10,075,199 rows, 17 columns)
+
+# Optional: verify 10-store vs. 54-store representativeness across all 125.5M rows
+docker exec -it jupyter-pyspark spark-submit /home/jovyan/src/etl/subset_representativeness.py
 ```
 
 ### Step 3: Run Experiment 1 (CSV vs. Snappy Parquet Benchmark) & Experiment 0 (Pandas vs. Spark)
@@ -136,3 +144,4 @@ python3 scripts/generate_charts.py
 | `src/ml_experiments/results/experiment2_full.csv` | Baseline, Ridge LR, Random Forest, GBT metrics (`seed=42`) | `MEASURED` |
 | `src/ml_experiments/results/pipeline_runs.csv` | Exp 3 (2M/5M/10M) & Exp 4 (1/2/3 workers) timings & NWRMSLE | `MEASURED` |
 | `src/ml_experiments/results/subset_representativeness.json` | 10-store subset vs. all 54 stores comparison | `MEASURED` |
+| `src/etl/results/` & `results/experiment1/` | Supplementary Exp 0/Exp 1/Subset JSONs, CSVs & Spark UI captures | `MEASURED` |

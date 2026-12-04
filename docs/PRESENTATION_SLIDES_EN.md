@@ -59,9 +59,9 @@
 ## Slide 4: Stratified Subset, Docker Setup & Exp 1 Storage (`[MEASURED]`) (1.5 min) — *Speaker: Thành*
 
 ### Slide Content:
-- **2D Stratified Subset (`[MEASURED]` in `02_subset_and_join.py`):**
+- **2D Stratified Subset (`[MEASURED]` in `02_subset_and_join.py` & `subset_representativeness.py`):**
   - *Time Filter:* `2016-01-01` to `2017-08-15` (clean `onpromotion`).
-  - *Spatial Filter:* 10 representative stores spanning Types `A`–`E` and key cities/clusters.
+  - *Spatial Filter:* 10 representative stores spanning Types `A`–`E` and key cities/clusters (`99.7%` SKUs, `100%` families).
   - *Output:* **10,075,199 rows** (`favorita_full_subset.parquet`).
 - **Docker Cluster (`docker-compose.yml`):** 1 Master + 3 Workers (`3G` configured / `1200m` actual JVM executor on host) + JupyterLab.
 - **Experiment 1 — CSV vs. Parquet (`[MEASURED]` in `experiment1_storage_benchmark.json`, 3 runs):**

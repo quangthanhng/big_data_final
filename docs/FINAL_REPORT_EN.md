@@ -142,7 +142,7 @@ Rather than taking a random sample (which breaks daily time-series continuity fo
 
 ### 3.1. Subset Representativeness (`[MEASURED]` 10 Stores vs. All 54 Stores)
 
-To verify how accurately the 10-store subset represents the full Favorita network, we ran a Spark aggregation over all `125,497,040` raw POS records (`train.csv`, `stores.csv`, `items.csv`), persisted in [`src/ml_experiments/results/subset_representativeness.json`](../src/ml_experiments/results/subset_representativeness.json):
+To verify how accurately the 10-store subset represents the full Favorita network, we ran [`src/etl/subset_representativeness.py`](../src/etl/subset_representativeness.py) over all `125,497,040` raw POS records (`train.csv`, `stores.csv`, `items.csv`), persisted in [`src/ml_experiments/results/subset_representativeness.json`](../src/ml_experiments/results/subset_representativeness.json) and [`src/etl/results/subset_representativeness.json`](../src/etl/results/subset_representativeness.json):
 
 | Dimension | 10-Store Subset (`2016–2017`) | All 54 Stores (`2016–2017`) | All 54 Stores (`2013–2017`) |
 | :--- | :--- | :--- | :--- |
@@ -415,7 +415,7 @@ We designed, deployed, and empirically benchmarked an end-to-end distributed ret
 ## AI Usage Declaration
 In accordance with academic integrity guidelines, generative AI tools (**Anthropic Claude** and **Google Gemini**) were used strictly as productivity assistants within clearly bounded scopes:
 - **AI-Assisted Scope:** Drafting Markdown/LaTeX formatting, structuring `scripts/generate_charts.py` (SVG rendering from CSVs), creating `scripts/run_experiments_3_and_4.sh` runner boilerplate, and converting the slide deck from Markdown to `.pptx`.
-- **Human-Verified & Team-Executed Scope:** All Spark ETL logic (`01_eda.ipynb`, `02_subset_and_join.py`), calendar-window feature engineering (`features.py`), model training and NWRMSLE evaluation (`train_models.py`), and all live cluster benchmarks (Experiments 0–4) were designed, executed on Docker/Spark, and cross-checked by the team against raw CSV/JSON logs (`src/ml_experiments/results/`) and Spark UI screenshots.
+- **Human-Verified & Team-Executed Scope:** All Spark ETL logic (`01_eda.ipynb`, `02_subset_and_join.py`, `subset_representativeness.py`), calendar-window feature engineering (`features.py`), model training and NWRMSLE evaluation (`train_models.py`), and all live cluster benchmarks (Experiments 0–4) were designed, executed on Docker/Spark, and cross-checked by the team against raw CSV/JSON logs (`src/ml_experiments/results/`, `src/etl/results/`, `results/experiment1/`) and Spark UI screenshots.
 
 ---
 
@@ -443,18 +443,18 @@ In accordance with academic integrity guidelines, generative AI tools (**Anthrop
   - Random Forest & GBT deterministic seed: `seed=42`, `subsamplingRate=0.7`, `maxBins=64`.
 
 ## Appendix B: Execution Logs & Spark UI Evidence
-All raw `[MEASURED]` outputs are committed under `src/ml_experiments/results/`:
+All raw `[MEASURED]` outputs are committed under `src/ml_experiments/results/` (with supplementary ETL/Exp 0/Exp 1 captures under `src/etl/results/` and `results/experiment1/`):
 - `experiment0_bigdata_justification.csv/.json` — Pandas 1%–100% RAM/time profiling + 125.5M extrapolation.
-- `experiment1_storage_benchmark.csv/.json` — CSV vs. Snappy Parquet disk footprint & 3-run query latencies.
+- `experiment1_storage_benchmark.csv/.json` (and `results/experiment1/experiment1_results.json`) — CSV vs. Snappy Parquet disk footprint & 3-run query latencies.
 - `experiment2_full.csv/.json` — Baseline, Ridge LR, Random Forest, and GBT evaluation (`9,354,342` train / `299,150` test).
 - `pipeline_runs.csv` & `pipeline_exp{3_2M,3_5M,3_10M,4_1w,4_2w,4_3w}.json` — Timestamped Exp 3 & 4 runs.
-- `subset_representativeness.json` — Full 54-store vs. 10-store comparison.
-- `docs/images/spark_ui_exp*.png` & `docs/images/screenshots/*.jpg` — Spark Master, Executors (`Disk Used = 0.0 B`), Stages, and SQL DAG captures.
+- `subset_representativeness.json` — Full 54-store vs. 10-store comparison (`src/etl/subset_representativeness.py`).
+- `docs/images/spark_ui_exp*.png`, `docs/images/screenshots/*.jpg`, and `results/experiment1/screenshots/*.png` — Spark Master, Executors (`Disk Used = 0.0 B`), Stages, and SQL DAG captures.
 
 ## Appendix C: Step-by-Step Reproducibility Guide
 Full commands are documented in `README.md` at the repository root:
 1. Place Kaggle CSVs in `data/raw/` and start cluster: `cd docker && docker compose up -d`.
-2. Run ETL (`02_subset_and_join.py`) → `data/processed/favorita_full_subset.parquet` (`10,075,199` rows).
+2. Run ETL (`02_subset_and_join.py`) and optional representativeness check (`subset_representativeness.py`) → `data/processed/favorita_full_subset.parquet` (`10,075,199` rows).
 3. Run Exp 1 (`experiment1_storage_benchmark.py`) and Exp 0 (`experiment0_bigdata_justification.py`).
 4. Run Feature Engineering (`features.py`) and Exp 2 (`train_models.py`) with `EXECUTOR_MEMORY=1200m DRIVER_MEMORY=1g`.
 5. Run Exp 3 & 4: `./scripts/run_experiments_3_and_4.sh`.

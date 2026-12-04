@@ -1,0 +1,7 @@
+label,status,rows,cols,load_s,groupby_s,total_s,df_memory_mib,peak_rss_mib,bytes_per_row_df,bytes_per_row_peak_rss
+subset_1pct (~100k),MEASURED,100752,17,0.932,0.006,0.938,42.53,518.85,442.62,4340.17
+subset_10pct (~1M),MEASURED,1007521,17,0.725,0.047,0.773,414.59,518.77,431.48,433.83
+subset_30pct (~3M),MEASURED,3022562,17,2.438,0.128,2.566,1243.76,912.19,431.48,281.11
+subset_50pct (~5M),MEASURED,5037599,17,4.043,0.236,4.279,2072.92,1368.24,431.48,263.58
+subset_100pct (~10.07M),MEASURED,10075199,17,9.529,0.574,10.104,4145.87,2679.74,431.48,268.3
+raw_train_2M_6cols,MEASURED,2000000,6,0.529,0.04,0.569,204.09,378.13,107.0,144.76

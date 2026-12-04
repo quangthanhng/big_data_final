@@ -14,6 +14,7 @@ Saves results to:
   - src/ml_experiments/results/experiment1_storage_benchmark.json
 """
 
+import argparse
 import json
 import os
 import statistics
@@ -99,8 +100,13 @@ def run_benchmark(spark, path, fmt, query_type="A", runs=3):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Experiment 1: CSV vs. Parquet benchmark")
+    parser.add_argument("--runs", type=int, default=3, help="Repetitions per query (default: 3)")
+    parser.add_argument("--skip-export", action="store_true", help="Reuse existing CSV copy if present")
+    args = parser.parse_args()
+
     print("=" * 72, flush=True)
-    print("EXPERIMENT 1: STORAGE & I/O BENCHMARK (CSV vs. PARQUET)", flush=True)
+    print(f"EXPERIMENT 1: STORAGE & I/O BENCHMARK (CSV vs. PARQUET, N={args.runs} runs)", flush=True)
     print("=" * 72, flush=True)
 
     spark = (
@@ -123,7 +129,7 @@ def main():
     csv_path = "/home/jovyan/data/processed/favorita_full_subset.csv"
 
     # Step 1: Materialize uncompressed CSV copy from Parquet if missing
-    if not os.path.exists(csv_path):
+    if not args.skip_export and not os.path.exists(csv_path):
         print(f"Writing uncompressed CSV copy from {parquet_path}...", flush=True)
         t_write = time.time()
         df_src = spark.read.parquet(parquet_path)
@@ -144,14 +150,14 @@ def main():
     print(f"Storage Reduction:           ↓ {reduction_pct:.2f}% ({csv_data_mb / pq_data_mb:.2f}x smaller)", flush=True)
 
     # Step 3: Query A (Full Scan + GroupBy)
-    print("\n--- 2. QUERY A: FULL SCAN & GROUPBY (3 Runs each) ---", flush=True)
-    csv_qA = run_benchmark(spark, csv_path, "csv", "A", runs=3)
-    pq_qA = run_benchmark(spark, parquet_path, "parquet", "A", runs=3)
+    print(f"\n--- 2. QUERY A: FULL SCAN & GROUPBY ({args.runs} Runs each) ---", flush=True)
+    csv_qA = run_benchmark(spark, csv_path, "csv", "A", runs=args.runs)
+    pq_qA = run_benchmark(spark, parquet_path, "parquet", "A", runs=args.runs)
 
     # Step 4: Query B (Date Filter + GroupBy)
-    print("\n--- 3. QUERY B: FILTERED SCAN (date >= 2017-01-01, 3 Runs each) ---", flush=True)
-    csv_qB = run_benchmark(spark, csv_path, "csv", "B", runs=3)
-    pq_qB = run_benchmark(spark, parquet_path, "parquet", "B", runs=3)
+    print(f"\n--- 3. QUERY B: FILTERED SCAN (date >= 2017-01-01, {args.runs} Runs each) ---", flush=True)
+    csv_qB = run_benchmark(spark, csv_path, "csv", "B", runs=args.runs)
+    pq_qB = run_benchmark(spark, parquet_path, "parquet", "B", runs=args.runs)
 
     speedup_qA_med = round(csv_qA["median_s"] / pq_qA["median_s"], 2)
     speedup_qB_med = round(csv_qB["median_s"] / pq_qB["median_s"], 2)
@@ -204,6 +210,11 @@ def main():
         "experiment": "1 - storage & query performance benchmark (csv vs parquet)",
         "status": "MEASURED",
         "run_at": datetime.now().isoformat(timespec="seconds"),
+        "repetitions": args.runs,
+        "page_cache_note": (
+            "Executed inside containerized Linux VM without dropping host OS page cache; "
+            "Run 1 reflects initial read while Runs 2-3 reflect warm page cache."
+        ),
         "rows": row_count,
         "cluster": {
             "master": sc.master,
