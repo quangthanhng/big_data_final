@@ -8,6 +8,7 @@
 - **Hồ Hoàng Sơn** — Documentation, Verification & Presentation Lead  
 **Project Repository:** [github.com/quangthanhng/big_data_final](https://github.com/quangthanhng/big_data_final)  
 **Date:** December 2026  
+**Contents:** Executive Summary · 1. Introduction & 5V · 2. Big Data Justification (Exp 0) · 3. Subset & ETL · 4. Architecture & Tech Choices · 5. Feature Engineering & ML · 6. Experiments 1–4 · 7. Resource & Cloud Cost · 8. Business Impact & Limitations · 9. Conclusion · AI Usage · References · Appendices A–C  
 
 ---
 
@@ -231,7 +232,9 @@ Because `train.csv` omits zero-sales days, `F.lag(col, 7)` would jump back 7 *tr
 
 ### 6.1. Experiment 1: Storage Footprint & Query Latency (`[MEASURED]`)
 
-We executed [`src/etl/experiment1_storage_benchmark.py`](../src/etl/experiment1_storage_benchmark.py) live on the 3-worker Spark cluster (`1200m` executor memory, 2 cores/executor, 10,075,199 verified rows). Uncompressed CSV (`favorita_full_subset.csv`, materialized in `43.71 s`) was compared against Snappy-compressed Parquet (`favorita_full_subset.parquet`). Each query ran 3 times with `spark.catalog.clearCache()` between runs; results are saved in [`src/ml_experiments/results/experiment1_storage_benchmark.json`](../src/ml_experiments/results/experiment1_storage_benchmark.json).
+**Hypothesis:** Converting row-oriented uncompressed CSV to columnar Snappy-compressed Parquet will reduce disk footprint by over `75%` and accelerate selective analytical aggregations and date-filtered scans via column pruning, dictionary/RLE encoding, footer schema metadata, and row-group predicate pushdown.
+
+**Setup & Measurement Protocol:** We executed [`src/etl/experiment1_storage_benchmark.py`](../src/etl/experiment1_storage_benchmark.py) live on the 3-worker Spark cluster (`1200m` executor memory, 2 cores/executor, 10,075,199 verified rows). Uncompressed CSV (`favorita_full_subset.csv`, materialized in `43.71 s`) was compared against Snappy-compressed Parquet (`favorita_full_subset.parquet`). Each query ran 3 times with `spark.catalog.clearCache()` between runs; results are saved in [`src/ml_experiments/results/experiment1_storage_benchmark.json`](../src/ml_experiments/results/experiment1_storage_benchmark.json).
 
 ![Experiment 1: Storage Footprint & Query Latency [MEASURED]](images/chart1_storage_io.svg)
 
@@ -244,6 +247,7 @@ We executed [`src/etl/experiment1_storage_benchmark.py`](../src/etl/experiment1_
 - **Disk Footprint:** Parquet reduces on-disk storage by **84.68%** (**6.53× smaller** than CSV) via columnar dictionary/RLE encoding + Snappy compression.
 - **Query A (Full Scan + GroupBy `store_nbr, family`, 316 groups):** Parquet runs **14.88× faster** (`1.09 s` vs. `16.22 s` median; raw runs `[1.35, 0.99, 1.09]` vs. `[16.22, 14.60, 24.22]`), avoiding CSV text parsing and `inferSchema` double-pass overhead while pruning unused columns.
 - **Query B (Filtered Scan `date >= '2017-01-01'` + GroupBy `store_nbr`, 10 groups):** Parquet reaches **28.57× speedup** (`0.46 s` vs. `13.14 s` median; raw runs `[1.01, 0.41, 0.46]` vs. `[16.75, 11.57, 13.14]`) thanks to Parquet row-group min/max **predicate pushdown** and column pruning.
+- **Measurement Limitations & Page-Cache Caveat:** Because runs were executed sequentially inside a containerized Linux VM without dropping the host OS page cache between iterations, Run 1 reflects cold/initial disk read (`1.35 s` Query A / `1.01 s` Query B on Parquet) while Runs 2–3 reflect warm OS page cache (`0.99–1.09 s` and `0.41–0.46 s`); we therefore report **median** alongside **min** and all raw runs. Supplementary 3-run `inferSchema` vs. `explicitSchema` validation archived in [`results/experiment1/experiment1_results.json`](../results/experiment1/experiment1_results.json) (Spark UI Stages: `5.8 MiB` filtered Parquet input vs. `941.1 MiB` CSV) confirms `4.62×–9.82×` Read+GroupBy speedups.
 
 ---
 
@@ -434,13 +438,14 @@ In accordance with academic integrity guidelines, generative AI tools (**Anthrop
 ---
 
 ## Appendix A: Cluster Configuration & Software Versions
-- **Container Images (`docker/docker-compose.yml`):**
-  - Master & 3 Workers: `apache/spark:3.5.0-python3` (`2.0` CPUs, `3G` deploy limit per worker).
+- **Container Images & Core Runtime (`docker/docker-compose.yml`):**
+  - Master & 3 Workers: `apache/spark:3.5.0-python3` (Spark `3.5.0`, Scala `2.12.18`, OpenJDK `17.0.8.1`; `2.0` CPUs, `3G` deploy limit per worker).
   - Driver / Notebook: `jupyter/pyspark-notebook:latest` (Java 17, Hadoop 3.3, Python 3.10/3.11).
-- **Runtime Spark Configuration (`src/ml_experiments/common.py`):**
-  - `spark.executor.memory=1200m`, `spark.driver.memory=1g` (overridden via env vars during Exp 1–4).
+- **Runtime Spark Configuration, Seeds & Splits (`src/ml_experiments/common.py`):**
+  - `spark.executor.memory=1200m`, `spark.driver.memory=1g` (overridden via env vars during Exp 1–4; `2g` optional on 16 GB ETL runs).
   - `spark.executor.cores=2`, `spark.sql.shuffle.partitions=16`, `spark.hadoop.fs.permissions.umask-mode=000`.
-  - Random Forest & GBT deterministic seed: `seed=42`, `subsamplingRate=0.7`, `maxBins=64`.
+  - Deterministic seeds & hyperparameters: `seed=42` (`02_subset_and_join.py` 100k sample, `make_dev_sample.py`, RF/GBT `subsamplingRate=0.7`, `maxBins=64`); `seed=7` (`run_pipeline.py` Exp 3 `sample_series`).
+  - Chronological split boundaries: burn-in `< 2016-01-29`; Train `2016-01-29` – `2017-07-31` (`9,354,342` rows); Test `2017-08-01` – `2017-08-15` (`299,150` rows).
 
 ## Appendix B: Execution Logs & Spark UI Evidence
 All raw `[MEASURED]` outputs are committed under `src/ml_experiments/results/` (with supplementary ETL/Exp 0/Exp 1 captures under `src/etl/results/` and `results/experiment1/`):
