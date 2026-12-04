@@ -103,6 +103,7 @@ def main():
     parser = argparse.ArgumentParser(description="Experiment 1: CSV vs. Parquet benchmark")
     parser.add_argument("--runs", type=int, default=3, help="Repetitions per query (default: 3)")
     parser.add_argument("--skip-export", action="store_true", help="Reuse existing CSV copy if present")
+    parser.add_argument("--no-save", action="store_true", help="Skip overwriting saved result files (for live demo)")
     args = parser.parse_args()
 
     print("=" * 72, flush=True)
@@ -127,6 +128,8 @@ def main():
 
     parquet_path = "/home/jovyan/data/processed/favorita_full_subset.parquet"
     csv_path = "/home/jovyan/data/processed/favorita_full_subset.csv"
+    if not os.path.exists(csv_path) and os.path.exists("/home/jovyan/data/processed/favorita_full_subset_csv"):
+        csv_path = "/home/jovyan/data/processed/favorita_full_subset_csv"
 
     # Step 1: Materialize uncompressed CSV copy from Parquet if missing
     if not args.skip_export and not os.path.exists(csv_path):
@@ -189,68 +192,71 @@ def main():
     out_csv = os.path.join(out_dir, "experiment1_storage_benchmark.csv")
     out_json = os.path.join(out_dir, "experiment1_storage_benchmark.json")
 
-    with open(out_csv, "w", encoding="utf-8") as f:
-        f.write(
-            "status,format,data_size_mb,total_dir_mb,"
-            "query_a_min_s,query_a_median_s,query_a_mean_s,"
-            "query_b_min_s,query_b_median_s,query_b_mean_s\n"
-        )
-        f.write(
-            f"MEASURED,csv,{csv_data_mb},{csv_total_mb},"
-            f"{csv_qA['min_s']},{csv_qA['median_s']},{csv_qA['mean_s']},"
-            f"{csv_qB['min_s']},{csv_qB['median_s']},{csv_qB['mean_s']}\n"
-        )
-        f.write(
-            f"MEASURED,parquet,{pq_data_mb},{pq_total_mb},"
-            f"{pq_qA['min_s']},{pq_qA['median_s']},{pq_qA['mean_s']},"
-            f"{pq_qB['min_s']},{pq_qB['median_s']},{pq_qB['mean_s']}\n"
-        )
+    if not args.no_save:
+        with open(out_csv, "w", encoding="utf-8") as f:
+            f.write(
+                "status,format,data_size_mb,total_dir_mb,"
+                "query_a_min_s,query_a_median_s,query_a_mean_s,"
+                "query_b_min_s,query_b_median_s,query_b_mean_s\n"
+            )
+            f.write(
+                f"MEASURED,csv,{csv_data_mb},{csv_total_mb},"
+                f"{csv_qA['min_s']},{csv_qA['median_s']},{csv_qA['mean_s']},"
+                f"{csv_qB['min_s']},{csv_qB['median_s']},{csv_qB['mean_s']}\n"
+            )
+            f.write(
+                f"MEASURED,parquet,{pq_data_mb},{pq_total_mb},"
+                f"{pq_qA['min_s']},{pq_qA['median_s']},{pq_qA['mean_s']},"
+                f"{pq_qB['min_s']},{pq_qB['median_s']},{pq_qB['mean_s']}\n"
+            )
 
-    payload = {
-        "experiment": "1 - storage & query performance benchmark (csv vs parquet)",
-        "status": "MEASURED",
-        "run_at": datetime.now().isoformat(timespec="seconds"),
-        "repetitions": args.runs,
-        "page_cache_note": (
-            "Executed inside containerized Linux VM without dropping host OS page cache; "
-            "Run 1 reflects initial read while Runs 2-3 reflect warm page cache."
-        ),
-        "rows": row_count,
-        "cluster": {
-            "master": sc.master,
-            "spark_version": spark.version,
-            "executors": exec_count,
-            "executor_cores": 2,
-            "executor_memory": "1200m",
-            "driver_memory": "1g",
-            "shuffle_partitions": 16,
-        },
-        "storage": {
-            "csv_data_mb": csv_data_mb,
-            "csv_total_dir_mb": csv_total_mb,
-            "parquet_data_mb": pq_data_mb,
-            "parquet_total_dir_mb": pq_total_mb,
-            "reduction_pct": reduction_pct,
-            "compression_ratio": round(pq_data_mb / csv_data_mb, 4),
-        },
-        "query_a_full_scan": {
-            "csv": csv_qA,
-            "parquet": pq_qA,
-            "speedup_median": speedup_qA_med,
-            "speedup_min": speedup_qA_min,
-        },
-        "query_b_filtered_scan": {
-            "csv": csv_qB,
-            "parquet": pq_qB,
-            "speedup_median": speedup_qB_med,
-            "speedup_min": speedup_qB_min,
-        },
-    }
-    with open(out_json, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
+        payload = {
+            "experiment": "1 - storage & query performance benchmark (csv vs parquet)",
+            "status": "MEASURED",
+            "run_at": datetime.now().isoformat(timespec="seconds"),
+            "repetitions": args.runs,
+            "page_cache_note": (
+                "Executed inside containerized Linux VM without dropping host OS page cache; "
+                "Run 1 reflects initial read while Runs 2-3 reflect warm page cache."
+            ),
+            "rows": row_count,
+            "cluster": {
+                "master": sc.master,
+                "spark_version": spark.version,
+                "executors": exec_count,
+                "executor_cores": 2,
+                "executor_memory": "1200m",
+                "driver_memory": "1g",
+                "shuffle_partitions": 16,
+            },
+            "storage": {
+                "csv_data_mb": csv_data_mb,
+                "csv_total_dir_mb": csv_total_mb,
+                "parquet_data_mb": pq_data_mb,
+                "parquet_total_dir_mb": pq_total_mb,
+                "reduction_pct": reduction_pct,
+                "compression_ratio": round(pq_data_mb / csv_data_mb, 4),
+            },
+            "query_a_full_scan": {
+                "csv": csv_qA,
+                "parquet": pq_qA,
+                "speedup_median": speedup_qA_med,
+                "speedup_min": speedup_qA_min,
+            },
+            "query_b_filtered_scan": {
+                "csv": csv_qB,
+                "parquet": pq_qB,
+                "speedup_median": speedup_qB_med,
+                "speedup_min": speedup_qB_min,
+            },
+        }
+        with open(out_json, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
 
-    print(f"✅ Saved CSV:  {out_csv}", flush=True)
-    print(f"✅ Saved JSON: {out_json}", flush=True)
+        print(f"✅ Saved CSV:  {out_csv}", flush=True)
+        print(f"✅ Saved JSON: {out_json}", flush=True)
+    else:
+        print("ℹ️ --no-save enabled: skipped overwriting saved result files.", flush=True)
     spark.stop()
 
 
